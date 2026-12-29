@@ -112,3 +112,11 @@ test('RRF: rewards chunks ranked well in both lists', () => {
 test('ranks(): indices sorted by score, best first', () => {
   assert.deepEqual(C.ranks([0.2, 0.9, 0.5]), [1, 2, 0]);
 });
+
+test('evalAtK: hit, recall, precision, reciprocal rank', () => {
+  const r = C.evalAtK(['a', 'b', 'c', 'd'], ['b', 'd'], 3);
+  assert.deepEqual(r, { hit: 1, recall: 0.5, precision: 1 / 3, rr: 0.5 });
+  const miss = C.evalAtK(['a', 'b', 'c'], ['z'], 3);
+  assert.deepEqual(miss, { hit: 0, recall: 0, precision: 0, rr: 0 });
+  assert.equal(C.evalAtK(['x', 'y'], ['x'], 1).rr, 1);
+});

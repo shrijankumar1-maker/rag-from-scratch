@@ -164,7 +164,16 @@ const Core = ((K) => {
     return out;
   }
 
+  // Retrieval metrics for one question: ranked ids vs the ids that truly answer it.
+  function evalAtK(ranked, gold, k) {
+    const top = ranked.slice(0, k);
+    const hits = top.filter((id) => gold.includes(id)).length;
+    const first = top.findIndex((id) => gold.includes(id));
+    return { hit: hits > 0 ? 1 : 0, recall: hits / gold.length, precision: hits / k, rr: first < 0 ? 0 : 1 / (first + 1) };
+  }
+
   return {
+    evalAtK,
     ranks, rrf,
     sentences, chunkFixed, chunkSentences, chunkParagraphs, chunkRecursive, chunkStructure, chunkSemantic,
     words, terms, embed, dot, norm, cosine, euclid, bm25, semanticScores, hybrid,

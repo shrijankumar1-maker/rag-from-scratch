@@ -313,6 +313,98 @@ function initPrompt() {
   upd();
 }
 
+// ---------- evaluation: retrieval scorecard ----------
+function initEval() {
+  const ids = CORPUS.map((c) => c.id);
+  const M = { kw: 'Keyword', sem: 'Semantic', hyb: 'Hybrid (RRF)' };
+  const run = (m, q) => {
+    const kw = Core.bm25(q, CORPUS).map((x) => x.score), se = Core.semanticScores(q, CORPUS);
+    const kr = Core.ranks(kw).filter((i) => kw[i] > 0), sr = Core.ranks(se).filter((i) => se[i] > 0);
+    if (m === 'kw') return kr.map((i) => ids[i]);
+    if (m === 'sem') return sr.map((i) => ids[i]);
+    const f = Core.rrf([kr, sr], 60, ids.length);
+    return Core.ranks(f).filter((i) => f[i] > 0).map((i) => ids[i]);
+  };
+  const score = (m, k) => {
+    const per = Data.EVAL_SET.map(([q, g]) => { const r = run(m, q); return { q, g, r, s: Core.evalAtK(r, g, k) }; });
+    const avg = (key) => per.reduce((t, p) => t + p.s[key], 0) / per.length;
+    return { per, hit: avg('hit'), recall: avg('recall'), precision: avg('precision'), mrr: avg('rr') };
+  };
+  let m = 'kw';
+  const seg = $('#evMethod');
+  seg.innerHTML = Object.entries(M).map(([k, l]) => `<button data-m="${k}" aria-pressed="${k === m}">${l}</button>`).join('');
+  seg.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; m = b.dataset.m; $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); };
+  const notes = {
+    kw: 'Keyword search misses every question worded differently from the handbook: “sick” vs “medical”, “computer” vs “laptop”, even “submit” vs “submitted” (no stemming).',
+    sem: 'Our toy embedding model was hand-built for this handbook, so it does unusually well here. Real systems are rarely this tidy, which is exactly why you measure.',
+    hyb: 'Hybrid finds a correct chunk for every question by k = 3, but at k = 1 it ranks some answers lower than semantic alone, because keyword noise pulls wrong chunks up. Evaluation is how you discover this for your own data, instead of assuming hybrid always wins.',
+  };
+  function draw() {
+    const k = +$('#evK').value;
+    $('#evKV').textContent = k;
+    const S = score(m, k);
+    $('#evRead').innerHTML = [['Hit rate@' + k, S.hit], ['Recall@' + k, S.recall], ['Precision@' + k, S.precision], ['MRR@' + k, S.mrr]].map(([l, v], i) => `<div class="${i === 0 ? 'big' : ''}"><b>${f2(v)}</b>${l}</div>`).join('');
+    $('#evTable').innerHTML = `<thead><tr><th>Test question</th><th>Top ${k} retrieved (green = correct)</th><th>First correct at</th></tr></thead><tbody>` +
+      S.per.map((p) => { const top = p.r.slice(0, k); const first = top.findIndex((id) => p.g.includes(id)); return `<tr><td>${esc(p.q)}</td><td><div class="chips">${top.length ? top.map((id) => `<span class="chip ${p.g.includes(id) ? 'ok' : ''}">${esc(Data.SHORT[id])}</span>`).join('') : '<span class="muted small">nothing matched</span>'}</div></td><td>${first < 0 ? '<span style="color:var(--acc);font-weight:700">missed</span>' : `rank ${first + 1}`}</td></tr>`; }).join('') + '</tbody>';
+    $('#evNote').innerHTML = notes[m] + (k > 1 ? ` Precision drops as k grows: with one correct chunk per question the best possible precision@${k} is ${f2(1 / k)}.` : '');
+    const all = Object.keys(M).map((x) => [x, score(x, k)]);
+    $('#evCompare').innerHTML = [['hit', 'Hit rate'], ['mrr', 'MRR'], ['precision', 'Precision']].map(([key, l]) => `<div class="cmp"><h4>${l}@${k}</h4><div class="bars">${all.map(([x, s]) => `<div class="bar"><span>${M[x].replace(' (RRF)', '')}</span><i style="width:${s[key] * 100}%;background:${x === m ? 'var(--acc)' : 'var(--k1)'}"></i><em>${f2(s[key])}</em></div>`).join('')}</div></div>`).join('');
+  }
+  $('#evK').addEventListener('input', draw);
+  draw();
+}
+
+// ---------- evaluation: faithfulness checker ----------
+function initFaith() {
+  const Q = 'How many sick days do I get, and can I carry unused ones over?';
+  const ctx = [byId.c4.text, byId.c5.text];
+  const claims = [
+    ['You get up to 12 days of paid medical leave per year.', 1, 'Supported by [1]'],
+    ['You need a doctor’s certificate after three consecutive days off.', 1, 'Supported by [2]'],
+    ['Unused medical leave days can be carried over to next year.', 0, 'Not in the context'],
+  ];
+  const notes = [
+    'A question, the two chunks the retriever returned, and the LLM’s answer. It reads smoothly. Is it trustworthy?',
+    'Step one of a faithfulness check: break the answer into separate factual claims. (An LLM judge usually does this.)',
+    'Check each claim against the retrieved context only, not against what you happen to know. Claim 3 is in neither chunk: the model filled the gap itself.',
+    'Faithfulness = supported claims ÷ all claims = 2 ÷ 3 ≈ 0.67. The root cause is retrieval: the chunk “Medical leave cannot be carried over.” was never fetched (low context recall), so the model guessed, and guessed wrong. Fix retrieval, and tell the model to say “I don’t know” for unsupported parts.',
+  ];
+  stepper('fCtrl', 4, (i) => {
+    const left = `<div><h4>Question</h4><div class="bub">${esc(Q)}</div><h4 style="margin-top:12px">Retrieved context</h4>${ctx.map((t, j) => `<p class="chip kc" style="--c:${kc(j + 1)};margin:6px 0">[${j + 1}] ${esc(t)}</p>`).join('')}</div>`;
+    let right = '<div><h4>LLM answer</h4>';
+    if (i === 0) right += `<div class="bub">${claims.map((c) => esc(c[0])).join(' ')}</div>`;
+    else right += claims.map(([t, ok, why], j) => `<div class="claim ${i >= 2 ? (ok ? 'ok' : 'no') : ''}"><span><b>Claim ${j + 1}.</b> ${esc(t)}</span>${i >= 2 ? `<span class="tag ${ok ? 'ok' : 'bad'}">${why}</span>` : ''}</div>`).join('');
+    if (i === 3) right += `<h4 style="margin-top:14px">Faithfulness: <span style="color:var(--acc)">0.67</span></h4><div class="meter">${claims.map((c) => `<i class="${c[1] ? 'ok' : 'no'}"></i>`).join('')}</div><p class="small" style="margin:0">Answer relevance: high (it answers both parts). Context recall: low (a needed chunk is missing).</p>`;
+    $('#fStage').innerHTML = left + right + '</div>';
+    $('#fNote').textContent = notes[i];
+  });
+}
+
+// ---------- evaluation: RAG triad ----------
+function initTriad() {
+  const svg = $('#triSvg');
+  const P = { q: [230, 76], c: [70, 300], a: [390, 300] };
+  const E = [
+    ['q', 'c', 'Context relevance', 'Question ↔ Context', 'Are the retrieved chunks actually about the question? Low scores point to retrieval: chunking, embeddings, k, hybrid search. (RAGAS calls a version of this context precision.)', [116, 180, -55]],
+    ['c', 'a', 'Faithfulness (groundedness)', 'Context ↔ Answer', 'Is every claim in the answer supported by the retrieved chunks? Low scores mean the LLM is adding things from memory or inventing: tighten the prompt, ask for citations, lower temperature.', [230, 330, 0]],
+    ['q', 'a', 'Answer relevance', 'Question ↔ Answer', 'Does the answer address what was asked, completely and without waffle? Low scores point to the prompt or the model, or to retrieval that sent the model off-topic.', [344, 180, 55]],
+  ];
+  let sel = 1;
+  $('#triBtns').innerHTML = E.map((e, i) => `<button aria-pressed="${i === sel}">${e[2]}</button>`).join('');
+  $('#triBtns').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sel = $$('#triBtns button').indexOf(b); draw(); };
+  svg.addEventListener('click', (e) => { const g = e.target.closest('.edge'); if (g) { sel = +g.dataset.i; draw(); } });
+  function draw() {
+    $$('#triBtns button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === sel)));
+    svg.innerHTML = E.map(([a, b, name, , , [lx, ly, rot]], i) => {
+      const on = i === sel;
+      return `<g class="edge" data-i="${i}"><line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="transparent" stroke-width="28"/><line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${on ? 'var(--acc)' : 'var(--line)'}" stroke-width="${on ? 7 : 4}" stroke-linecap="round"/><text x="${lx}" y="${ly}" transform="rotate(${rot} ${lx} ${ly})" text-anchor="middle" font-size="14" font-weight="700" fill="${on ? 'var(--acc)' : 'var(--mute)'}">${name}</text></g>`;
+    }).join('') + Object.entries({ q: 'Question', c: 'Retrieved context', a: 'Answer' }).map(([k, l]) => `<circle cx="${P[k][0]}" cy="${P[k][1]}" r="30" fill="var(--ink)"/><text x="${k === 'c' ? 30 : k === 'a' ? 430 : P[k][0]}" y="${P[k][1] + (k === 'q' ? -40 : 56)}" text-anchor="${k === 'c' ? 'start' : k === 'a' ? 'end' : 'middle'}" font-size="16" font-weight="800" fill="var(--ink)">${l}</text>`).join('');
+    const e = E[sel];
+    $('#triText').innerHTML = `<h3 style="margin-top:0">${e[2]}</h3><p class="kicker">${e[3]}</p><p>${e[4]}</p>`;
+  }
+  draw();
+}
+
 // ---------- quiz ----------
 const QZ = { ans: {} };
 function initQuiz(saved) {
@@ -380,7 +472,7 @@ function initNav() {
 
 // ---------- boot ----------
 function start(data) {
-  const parts = [initHero, initPipeline, initChunking, initEmbeddings, initCosine, initIVF, initHNSW, initSearch, initEncoders, initRRF, initRerank, initReindex, initPrompt, () => initQuiz(data && data.quiz), initGlossary, initNav];
+  const parts = [initHero, initPipeline, initChunking, initEmbeddings, initCosine, initIVF, initHNSW, initSearch, initEncoders, initRRF, initRerank, initReindex, initPrompt, initEval, initFaith, initTriad, () => initQuiz(data && data.quiz), initGlossary, initNav];
   const errs = [];
   for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }
   document.documentElement.dataset.errors = errs.join(' | ');

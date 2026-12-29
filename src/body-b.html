@@ -261,13 +261,8 @@
 
   <div class="split" style="margin-top:20px">
     <div>
-      <h3>How RAG is evaluated (the basics)</h3>
-      <ul>
-        <li><b>Retrieval quality</b>: did the right chunk appear in the top-k? (<b>recall@k / hit rate</b>) How many of the retrieved chunks were relevant? (<b>precision</b>)</li>
-        <li><b>Faithfulness (groundedness)</b>: is every claim in the answer supported by the retrieved context?</li>
-        <li><b>Answer relevance</b>: does the answer actually address the question?</li>
-      </ul>
-      <p>Evaluate retrieval and generation separately; that tells you which stage to fix.</p>
+      <h3>How do you know a fix worked?</h3>
+      <p>Measure before and after every change, on the same test questions, and score retrieval and generation separately. The next chapter, <a href="#evaluation">Evaluating RAG</a>, shows exactly how.</p>
     </div>
     <div>
       <h3>The tuning knobs</h3>
@@ -303,7 +298,7 @@
   <h2>Revision sheet</h2>
   <div class="split">
     <div>
-      <h3>Fifteen things to remember</h3>
+      <h3>Sixteen things to remember</h3>
       <ol class="rev">
         <li>RAG = retrieve relevant chunks, add them to the prompt, generate a grounded answer.</li>
         <li>It fixes stale knowledge, missing private data and unsourced answers; it reduces (does not eliminate) hallucination.</li>
@@ -320,6 +315,7 @@
         <li>Pre-filter keeps k results; post-filter can return fewer than k.</li>
         <li>Keyword search (BM25) wins on exact terms and codes; semantic wins on synonyms; hybrid combines both (often with RRF).</li>
         <li>Context window limits how much you send; lost in the middle means fewer, better-ordered chunks beat more chunks.</li>
+        <li>Evaluate retrieval (hit rate, recall, precision, MRR at a stated k) and generation (faithfulness, answer relevance) separately, on a fixed golden test set. Faithful is not the same as correct.</li>
       </ol>
     </div>
     <div>

@@ -1,7 +1,7 @@
 // Teaching content rendered by ui.js: quiz, glossary, map points, captions.
 const Data = (() => {
   const TOPICS = { why: 'Why RAG', pipeline: 'Pipeline', chunking: 'Chunking', embeddings: 'Embeddings', similarity: 'Similarity',
-    vectordb: 'Vector DB', search: 'Search', better: 'Hybrid, re-rank, re-index', prompt: 'Prompt', eval: 'Failures & evaluation' };
+    vectordb: 'Vector DB', search: 'Search', better: 'Hybrid, re-rank, re-index', prompt: 'Prompt', eval: 'Failures', evaluation: 'Evaluation' };
 
   // t: topic, q: question, o: options, a: right option index, x: explanation
   const QUIZ = [
@@ -48,8 +48,16 @@ const Data = (() => {
     { t: 'prompt', q: 'Window 8,000 tokens. Instructions 300, question 50, answer reserve 1,000, chunks 500 each. Maximum chunks?', o: ['16', '13', '14', '10'], a: 1, x: '8,000 − 1,350 = 6,650 tokens for chunks; 6,650 ÷ 500 = 13.3, so 13 whole chunks.' },
     { t: 'prompt', q: 'Can RAG eliminate hallucination completely?', o: ['Yes, always', 'No: it reduces it, but bad retrieval or ignored context can still cause it', 'Only with fine-tuning', 'Only with cosine similarity'], a: 1, x: 'RAG grounds the model but does not force it. Retrieval quality, prompt instructions and evaluation all still matter.' },
     { t: 'eval', q: 'A policy changed last month and the bot gives the old answer, with a citation. Most likely cause?', o: ['Hallucination', 'Stale index: the changed document was not re-indexed', 'Chunk overlap', 'Low temperature'], a: 1, x: 'The bot faithfully quoted what is in the index, and the index is out of date. Re-index on change and keep updated dates in the metadata.' },
-    { t: 'eval', q: '“Did the correct chunk appear anywhere in the top-k?” measures…', o: ['Faithfulness', 'Retrieval recall@k (hit rate)', 'Answer fluency', 'Latency'], a: 1, x: 'That is a retrieval metric. Faithfulness instead checks whether the generated answer is supported by the retrieved context.' },
-    { t: 'eval', q: 'The answer is fluent and relevant, but one claim appears in none of the retrieved chunks. Which metric catches this?', o: ['Recall@k', 'Faithfulness / groundedness', 'Chunk size', 'Top-k'], a: 1, x: 'Faithfulness checks every claim against the context. An unsupported claim means the model added something from memory or invented it.' },
+    { t: 'evaluation', q: '“Did the correct chunk appear anywhere in the top-k?” measures…', o: ['Faithfulness', 'Retrieval recall@k (hit rate)', 'Answer fluency', 'Latency'], a: 1, x: 'That is a retrieval metric. Faithfulness instead checks whether the generated answer is supported by the retrieved context.' },
+    { t: 'evaluation', q: 'The answer is fluent and relevant, but one claim appears in none of the retrieved chunks. Which metric catches this?', o: ['Recall@k', 'Faithfulness / groundedness', 'Chunk size', 'Top-k'], a: 1, x: 'Faithfulness checks every claim against the context. An unsupported claim means the model added something from memory or invented it.' },
+    { t: 'evaluation', q: 'Over 10 test questions, a correct chunk appears in the top 3 for 8 of them. Hit rate@3?', o: ['0.3', '0.8', '8', '0.27'], a: 1, x: 'Hit rate@k is the share of questions with at least one correct chunk in the top k: 8 of 10 = 0.8.' },
+    { t: 'evaluation', q: 'The first correct chunk is ranked 1st for Q1, 2nd for Q2 and not found for Q3. MRR?', o: ['0.5', '0.67', '1.5', '0.33'], a: 0, x: 'Reciprocal ranks are 1, ½ and 0. Their average is 1.5 ÷ 3 = 0.5.' },
+    { t: 'evaluation', q: 'An answer is perfectly faithful to its retrieved context, but that context is last year’s policy. Is the answer correct?', o: ['Yes, faithfulness guarantees correctness', 'No: faithful to wrong context is still wrong', 'Only if k is large', 'Only with hybrid search'], a: 1, x: 'Faithfulness only checks answer against context. Correctness needs a reference answer, and fixing it here means re-indexing the updated policy.' },
+    { t: 'evaluation', q: 'Retrieval metrics are excellent, but answers often contain facts that are not in the retrieved chunks. Where should you focus?', o: ['Chunk size', 'Generation: grounding instructions, fewer chunks, stronger model', 'The embedding model', 'The vector index'], a: 1, x: 'Retrieval is doing its job; the LLM is adding material. That is a faithfulness problem on the generation side.' },
+    { t: 'evaluation', q: 'What is “LLM-as-judge”?', o: ['An LLM that writes the documents', 'A strong LLM grading answers with a rubric, spot-checked by people', 'A vector database feature', 'A type of chunking'], a: 1, x: 'It scales evaluation to thousands of answers cheaply, but judges can be biased or inconsistent, so their verdicts are checked against human ratings on a sample.' },
+    { t: 'evaluation', q: 'Why build a fixed golden test set before changing the chunk size?', o: ['To train the LLM', 'To compare before and after on exactly the same questions', 'To speed up search', 'It is required by vector databases'], a: 1, x: 'A fixed test set turns “I think it is better” into a measurement. Re-running it after every change is regression testing.' },
+    { t: 'evaluation', q: 'Each test question has exactly one correct chunk. What is the highest possible precision@5?', o: ['1.0', '0.5', '0.2', '5'], a: 2, x: 'At best 1 of the 5 retrieved chunks is correct: 1 ÷ 5 = 0.2. That is why precision and recall are read together, always with k stated.' },
+    { t: 'evaluation', q: 'Which metric needs a reference (ground-truth) answer?', o: ['Faithfulness', 'Answer relevance', 'Context recall', 'None of them'], a: 2, x: 'Context recall asks whether retrieval found everything the reference answer needs, so it needs that reference. Faithfulness and answer relevance only compare question, context and answer.' },
   ];
 
   const GLOSS = [
@@ -107,7 +115,17 @@ const Data = (() => {
     ['Grounding', 'Making the answer rely on supplied context, not model memory.'],
     ['Lost in the middle', 'LLMs often overlook information placed in the middle of long contexts.'],
     ['Faithfulness', 'Whether every claim in the answer is supported by the retrieved context.'],
-    ['Recall@k / hit rate', 'Whether the relevant chunk appears in the top-k results.'],
+    ['Golden dataset', 'A fixed set of test questions with their correct chunks and reference answers.'],
+    ['Hit rate@k', 'Share of questions with at least one correct chunk in the top k.'],
+    ['Recall@k', 'Share of all correct chunks for a question that appear in the top k.'],
+    ['Precision@k', 'Share of the top-k retrieved chunks that are correct.'],
+    ['MRR', 'Mean reciprocal rank: average of 1 ÷ (rank of first correct chunk); rewards correct chunks near the top.'],
+    ['Answer relevance', 'Whether the answer addresses the question that was asked.'],
+    ['Context recall', 'Whether retrieval found everything the reference answer needs.'],
+    ['Context precision / relevance', 'Whether the retrieved chunks are actually about the question.'],
+    ['RAG triad', 'Context relevance, groundedness and answer relevance: the three checks between question, context and answer.'],
+    ['LLM-as-judge', 'Using a strong LLM with a rubric to grade answers at scale.'],
+    ['Regression testing', 'Re-running the same test set after every change to see whether quality went up or down.'],
   ];
 
   // Meaning map: hand-placed 2D sketch (x 0–900, y 0–470), cluster colour index c.
@@ -146,6 +164,15 @@ const Data = (() => {
   // Re-ranking demo: illustrative cross-encoder scores for "Can I carry over my sick days?"
   const CROSS = { c11: 0.94, c4: 0.46, c2: 0.12, c5: 0.31, c1: 0.07, c3: 0.04, c6: 0.02, c8: 0.02, c7: 0.01, c9: 0.01, c10: 0.01 };
 
-  return { TOPICS, QUIZ, GLOSS, MAP, MAPQ, MAPN, SEARCH_PRESETS, RRF_QS, CROSS };
+  // Evaluation test set: question + ids of the chunks that truly answer it.
+  const EVAL_SET = [
+    ['How many sick days do I get?', ['c4']], ['What is Form HR-27?', ['c7']], ['My computer is broken, who do I contact?', ['c9']],
+    ['Is lunch paid when I meet a customer?', ['c8']], ['Can I carry over my medical leave?', ['c11']], ['When must I submit a leave request?', ['c3']],
+    ['Do I need a doctor note if I am ill for 4 days?', ['c5']], ['Which leave can I carry over to next year?', ['c2', 'c11']],
+  ];
+  const SHORT = { c1: '24 days annual', c2: 'annual carry-over', c3: 'request 2 weeks ahead', c4: '12 days medical', c11: 'medical: no carry-over',
+    c5: 'doctor’s certificate', c6: 'expenses in 30 days', c7: 'Form HR-27', c8: 'client meals', c9: 'laptop ticket', c10: 'never share password' };
+
+  return { TOPICS, QUIZ, GLOSS, MAP, MAPQ, MAPN, SEARCH_PRESETS, RRF_QS, CROSS, EVAL_SET, SHORT };
 })();
 if (typeof module !== 'undefined') module.exports = Data;

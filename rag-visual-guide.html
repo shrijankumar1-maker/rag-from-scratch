@@ -257,6 +257,27 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
 .ping{animation:ping .5s ease-out backwards}
 @keyframes ping{from{r:9;opacity:.2}}
 
+/* evaluation */
+.evt td,.evt th{font-size:14.5px}
+.evt td:first-child{min-width:200px}
+.chip.ok{background:color-mix(in srgb,var(--ok) 20%,transparent);border-color:var(--ok);font-weight:700}
+.evt .chips{flex-wrap:nowrap}
+.cmp h4{margin:0 0 6px;font-size:15px}
+.cmp .bar{grid-template-columns:90px minmax(0,1fr) 44px}
+.faith{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.faith h4{margin:0 0 6px}
+.claim{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);margin-top:6px;font-size:15px;transition:border-color .4s}
+.claim.ok{border-color:var(--ok)}.claim.no{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.meter{display:flex;gap:4px;height:18px;margin:8px 0}
+.meter i{flex:1;border-radius:4px;background:var(--line)}
+.meter i.ok{background:var(--ok)}.meter i.no{background:var(--acc)}
+.tri text{font-family:inherit}
+.edge{cursor:pointer}
+.quad{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:stretch}
+.qh{font-weight:700;font-size:14px;color:var(--mute);align-self:center}
+.qc{padding:10px 12px;border-radius:10px;background:var(--panel);font-size:14.5px;border:2px solid var(--line)}
+.qc.ok{border-color:var(--ok)}.qc.bad{border-color:var(--acc)}.qc.warn{border-color:var(--k2)}
+
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
@@ -276,6 +297,7 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
   <a href="#better">Hybrid, re-rank, re-index</a>
   <a href="#prompt">Prompt &amp; answer</a>
   <a href="#failures">When RAG fails</a>
+  <a href="#evaluation">Evaluation</a>
   <a href="#quiz">Quiz</a>
   <a href="#revision">Revision &amp; glossary</a>
 </nav>
@@ -888,13 +910,8 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
 
   <div class="split" style="margin-top:20px">
     <div>
-      <h3>How RAG is evaluated (the basics)</h3>
-      <ul>
-        <li><b>Retrieval quality</b>: did the right chunk appear in the top-k? (<b>recall@k / hit rate</b>) How many of the retrieved chunks were relevant? (<b>precision</b>)</li>
-        <li><b>Faithfulness (groundedness)</b>: is every claim in the answer supported by the retrieved context?</li>
-        <li><b>Answer relevance</b>: does the answer actually address the question?</li>
-      </ul>
-      <p>Evaluate retrieval and generation separately; that tells you which stage to fix.</p>
+      <h3>How do you know a fix worked?</h3>
+      <p>Measure before and after every change, on the same test questions, and score retrieval and generation separately. The next chapter, <a href="#evaluation">Evaluating RAG</a>, shows exactly how.</p>
     </div>
     <div>
       <h3>The tuning knobs</h3>
@@ -909,6 +926,100 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
       </div>
     </div>
   </div>
+</div>
+</section>
+
+
+<!-- ============ EVALUATION ============ -->
+<section class="band alt" id="evaluation">
+<div class="wrap">
+  <h2>Evaluating RAG: how do you know it works?</h2>
+  <p class="lede">A RAG answer can go wrong in two places: the retriever fetched the wrong chunks, or the LLM misused the right ones. Good evaluation scores the two halves separately, so you know which one to fix.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>Grading an <b>open-book exam</b>. First ask: did the student open the right pages? (retrieval). Then: did they write only what those pages say, without inventing? (faithfulness). Finally: did they answer the question that was actually asked? (answer relevance). A student can fail any one of these while passing the others, so a single overall mark hides <i>why</i> they lost points.</p></div>
+
+  <h3>1. Start with a golden test set</h3>
+  <div class="split">
+    <div>
+      <p>A <b>golden dataset</b> is a fixed list of realistic questions, each with the <b>chunk(s) that contain the answer</b> and, ideally, a <b>reference answer</b>. 50 to 200 questions is a typical start.</p>
+      <ul>
+        <li><b>Where questions come from:</b> real user logs, subject experts, or an LLM asked to write questions from your documents (synthetic), then checked by a person.</li>
+        <li><b>Include the hard cases:</b> synonyms, exact codes, questions whose answer is <i>not</i> in the documents (the right reply is “I don’t know”).</li>
+      </ul>
+    </div>
+    <div>
+      <p>Re-run the same test set <b>after every change</b>: chunk size, embedding model, k, prompt. This is <b>regression testing</b>. Without it you are guessing whether the change helped.</p>
+      <div class="tip"><b>Offline vs online.</b> Offline evaluation uses the test set before release. Online evaluation watches real use: thumbs up/down, “I don’t know” rate, follow-up questions, A/B tests between two versions.</div>
+    </div>
+  </div>
+
+  <h3>2. Retrieval metrics: did we fetch the right chunks?</h3>
+  <div class="cols2">
+    <div><b>Hit rate@k</b>: in what share of questions did <i>at least one</i> correct chunk appear in the top k? “Did the right page make it onto the desk at all?”</div>
+    <div><b>Recall@k</b>: of all the correct chunks for a question, what share was retrieved? Matters when the answer needs several chunks.</div>
+    <div><b>Precision@k</b>: of the k chunks retrieved, what share were correct? High precision means little noise in the prompt.</div>
+    <div><b>MRR</b> (mean reciprocal rank): how high the first correct chunk sits. 1st place scores 1, 2nd scores ½, 3rd ⅓, missing 0; then average. Rewards putting the answer on top.</div>
+  </div>
+  <p>The scorecard below runs eight test questions with known answers through the real search code on this page. Switch method and k and watch the metrics move.</p>
+  <div class="panel">
+    <div class="ctrl">
+      <div class="seg" id="evMethod" role="group" aria-label="Search method"></div>
+      <label class="rng"><span>k (chunks retrieved): <b id="evKV">3</b></span><input type="range" id="evK" min="1" max="5" value="3"></label>
+    </div>
+    <div class="read" id="evRead"></div>
+    <div class="scroll" style="margin-top:12px"><table class="rule evt" id="evTable"></table></div>
+    <p id="evNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <h4>All three methods side by side at the same k</h4>
+    <div class="cols2" id="evCompare"></div>
+  </div>
+
+  <h3>3. Generation metrics: did the LLM use the chunks well?</h3>
+  <p><b>Faithfulness</b> (also called <b>groundedness</b>) checks every claim in the answer against the retrieved context. The usual recipe: split the answer into individual claims, check each one, and score the share that is supported.</p>
+  <div class="panel">
+    <div class="faith" id="fStage"></div>
+    <p id="fNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="fCtrl"></div>
+  </div>
+  <div class="cols2" style="margin-top:12px">
+    <div><b>Answer relevance</b>: does the answer address the question asked, without waffle or dodging? It can be faithful yet irrelevant.</div>
+    <div><b>Answer correctness</b>: does it match the reference answer in the golden set? Needs a reference; catches answers that are faithful to <i>wrong</i> context.</div>
+    <div><b>Context recall</b>: did retrieval bring <i>everything</i> needed for the reference answer? Also needs a reference. Low context recall often explains low faithfulness.</div>
+  </div>
+
+  <h3>4. The RAG triad: three checks, three relationships</h3>
+  <div class="split">
+    <div class="panel">
+      <svg id="triSvg" viewBox="0 0 460 370" role="img" aria-label="RAG triad: question, context and answer"></svg>
+      <div class="seg" id="triBtns" role="group" aria-label="Triad check"></div>
+    </div>
+    <div>
+      <div id="triText" aria-live="polite"></div>
+      <h4>Reading retrieval and generation scores together</h4>
+      <div class="quad">
+        <span></span><span class="qh">Answer good</span><span class="qh">Answer bad</span>
+        <span class="qh">Retrieval good</span><div class="qc ok">Working. Keep the test set and re-run it after every change.</div><div class="qc warn">Generation problem: tighten the prompt, send fewer chunks (lost in the middle), or try a stronger LLM.</div>
+        <span class="qh">Retrieval bad</span><div class="qc warn">Lucky, or answered from the model’s memory. Risky: fix retrieval before it bites.</div><div class="qc bad">Fix retrieval first: chunking, embeddings, hybrid search, k, re-ranking.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>5. Who does the grading?</h3>
+  <table class="rule stack">
+    <thead><tr><th>Grader</th><th>How</th><th>Good</th><th>Watch out</th></tr></thead>
+    <tbody>
+      <tr><td>Code</td><td>Compare retrieved chunk ids with the golden ids</td><td>Exact, instant, free: perfect for retrieval metrics</td><td>Needs labelled correct chunks</td></tr>
+      <tr><td>LLM-as-judge</td><td>A strong LLM grades faithfulness and relevance using a written rubric</td><td>Scales to thousands of answers cheaply</td><td>Can be biased or inconsistent; spot-check it against people</td></tr>
+      <tr><td>Humans</td><td>Experts read and rate answers</td><td>The gold standard for quality</td><td>Slow and expensive; use for samples</td></tr>
+      <tr><td>Users</td><td>Thumbs up/down, follow-up questions, escalations</td><td>Real-world signal</td><td>Noisy; most users give no feedback</td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">Common tools: RAGAS (faithfulness, answer relevancy, context precision, context recall), TruLens (the RAG triad), DeepEval, LangSmith, Arize Phoenix.</p>
+
+  <div class="tip"><b>Exam nuances.</b> Faithful is not the same as correct: an answer can be perfectly faithful to an outdated chunk. A good final answer can hide a retrieval failure if the model answered from memory. All retrieval metrics depend on k, so always report k (“hit rate@5”). With one correct chunk per question, precision@5 can never exceed 0.2.</div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>Hit rate@5 is 0.95, but users say the answers are often wrong. Where do you look first?</summary><div>Generation. The right chunk is nearly always retrieved, so check faithfulness (is the LLM adding things?), whether the right chunk is buried among the other four (lost in the middle), and whether the prompt tells the model to stick to the context. Also check that the documents themselves are up to date.</div></details>
+  <details class="think"><summary>Why must the test set stay fixed while you tune chunk size?</summary><div>So that before and after are measured on exactly the same questions. If the questions change too, you cannot tell whether the score moved because of the chunking or because the new questions were easier.</div></details>
+  <details class="think"><summary>Faithfulness is 1.0 but answer correctness is low. How is that possible?</summary><div>Every claim matches the retrieved context, but the context itself was wrong for this question: an outdated policy, the wrong department’s document, or a similar-looking chunk. The fix is in retrieval or indexing (re-indexing, metadata filters), not in the prompt.</div></details>
 </div>
 </section>
 
@@ -930,7 +1041,7 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
   <h2>Revision sheet</h2>
   <div class="split">
     <div>
-      <h3>Fifteen things to remember</h3>
+      <h3>Sixteen things to remember</h3>
       <ol class="rev">
         <li>RAG = retrieve relevant chunks, add them to the prompt, generate a grounded answer.</li>
         <li>It fixes stale knowledge, missing private data and unsourced answers; it reduces (does not eliminate) hallucination.</li>
@@ -947,6 +1058,7 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
         <li>Pre-filter keeps k results; post-filter can return fewer than k.</li>
         <li>Keyword search (BM25) wins on exact terms and codes; semantic wins on synonyms; hybrid combines both (often with RRF).</li>
         <li>Context window limits how much you send; lost in the middle means fewer, better-ordered chunks beat more chunks.</li>
+        <li>Evaluate retrieval (hit rate, recall, precision, MRR at a stated k) and generation (faithfulness, answer relevance) separately, on a fixed golden test set. Faithful is not the same as correct.</li>
       </ol>
     </div>
     <div>
@@ -1199,7 +1311,16 @@ const Core = ((K) => {
     return out;
   }
 
+  // Retrieval metrics for one question: ranked ids vs the ids that truly answer it.
+  function evalAtK(ranked, gold, k) {
+    const top = ranked.slice(0, k);
+    const hits = top.filter((id) => gold.includes(id)).length;
+    const first = top.findIndex((id) => gold.includes(id));
+    return { hit: hits > 0 ? 1 : 0, recall: hits / gold.length, precision: hits / k, rr: first < 0 ? 0 : 1 / (first + 1) };
+  }
+
   return {
+    evalAtK,
     ranks, rrf,
     sentences, chunkFixed, chunkSentences, chunkParagraphs, chunkRecursive, chunkStructure, chunkSemantic,
     words, terms, embed, dot, norm, cosine, euclid, bm25, semanticScores, hybrid,
@@ -1210,7 +1331,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 // Teaching content rendered by ui.js: quiz, glossary, map points, captions.
 const Data = (() => {
   const TOPICS = { why: 'Why RAG', pipeline: 'Pipeline', chunking: 'Chunking', embeddings: 'Embeddings', similarity: 'Similarity',
-    vectordb: 'Vector DB', search: 'Search', better: 'Hybrid, re-rank, re-index', prompt: 'Prompt', eval: 'Failures & evaluation' };
+    vectordb: 'Vector DB', search: 'Search', better: 'Hybrid, re-rank, re-index', prompt: 'Prompt', eval: 'Failures', evaluation: 'Evaluation' };
 
   // t: topic, q: question, o: options, a: right option index, x: explanation
   const QUIZ = [
@@ -1257,8 +1378,16 @@ const Data = (() => {
     { t: 'prompt', q: 'Window 8,000 tokens. Instructions 300, question 50, answer reserve 1,000, chunks 500 each. Maximum chunks?', o: ['16', '13', '14', '10'], a: 1, x: '8,000 − 1,350 = 6,650 tokens for chunks; 6,650 ÷ 500 = 13.3, so 13 whole chunks.' },
     { t: 'prompt', q: 'Can RAG eliminate hallucination completely?', o: ['Yes, always', 'No: it reduces it, but bad retrieval or ignored context can still cause it', 'Only with fine-tuning', 'Only with cosine similarity'], a: 1, x: 'RAG grounds the model but does not force it. Retrieval quality, prompt instructions and evaluation all still matter.' },
     { t: 'eval', q: 'A policy changed last month and the bot gives the old answer, with a citation. Most likely cause?', o: ['Hallucination', 'Stale index: the changed document was not re-indexed', 'Chunk overlap', 'Low temperature'], a: 1, x: 'The bot faithfully quoted what is in the index, and the index is out of date. Re-index on change and keep updated dates in the metadata.' },
-    { t: 'eval', q: '“Did the correct chunk appear anywhere in the top-k?” measures…', o: ['Faithfulness', 'Retrieval recall@k (hit rate)', 'Answer fluency', 'Latency'], a: 1, x: 'That is a retrieval metric. Faithfulness instead checks whether the generated answer is supported by the retrieved context.' },
-    { t: 'eval', q: 'The answer is fluent and relevant, but one claim appears in none of the retrieved chunks. Which metric catches this?', o: ['Recall@k', 'Faithfulness / groundedness', 'Chunk size', 'Top-k'], a: 1, x: 'Faithfulness checks every claim against the context. An unsupported claim means the model added something from memory or invented it.' },
+    { t: 'evaluation', q: '“Did the correct chunk appear anywhere in the top-k?” measures…', o: ['Faithfulness', 'Retrieval recall@k (hit rate)', 'Answer fluency', 'Latency'], a: 1, x: 'That is a retrieval metric. Faithfulness instead checks whether the generated answer is supported by the retrieved context.' },
+    { t: 'evaluation', q: 'The answer is fluent and relevant, but one claim appears in none of the retrieved chunks. Which metric catches this?', o: ['Recall@k', 'Faithfulness / groundedness', 'Chunk size', 'Top-k'], a: 1, x: 'Faithfulness checks every claim against the context. An unsupported claim means the model added something from memory or invented it.' },
+    { t: 'evaluation', q: 'Over 10 test questions, a correct chunk appears in the top 3 for 8 of them. Hit rate@3?', o: ['0.3', '0.8', '8', '0.27'], a: 1, x: 'Hit rate@k is the share of questions with at least one correct chunk in the top k: 8 of 10 = 0.8.' },
+    { t: 'evaluation', q: 'The first correct chunk is ranked 1st for Q1, 2nd for Q2 and not found for Q3. MRR?', o: ['0.5', '0.67', '1.5', '0.33'], a: 0, x: 'Reciprocal ranks are 1, ½ and 0. Their average is 1.5 ÷ 3 = 0.5.' },
+    { t: 'evaluation', q: 'An answer is perfectly faithful to its retrieved context, but that context is last year’s policy. Is the answer correct?', o: ['Yes, faithfulness guarantees correctness', 'No: faithful to wrong context is still wrong', 'Only if k is large', 'Only with hybrid search'], a: 1, x: 'Faithfulness only checks answer against context. Correctness needs a reference answer, and fixing it here means re-indexing the updated policy.' },
+    { t: 'evaluation', q: 'Retrieval metrics are excellent, but answers often contain facts that are not in the retrieved chunks. Where should you focus?', o: ['Chunk size', 'Generation: grounding instructions, fewer chunks, stronger model', 'The embedding model', 'The vector index'], a: 1, x: 'Retrieval is doing its job; the LLM is adding material. That is a faithfulness problem on the generation side.' },
+    { t: 'evaluation', q: 'What is “LLM-as-judge”?', o: ['An LLM that writes the documents', 'A strong LLM grading answers with a rubric, spot-checked by people', 'A vector database feature', 'A type of chunking'], a: 1, x: 'It scales evaluation to thousands of answers cheaply, but judges can be biased or inconsistent, so their verdicts are checked against human ratings on a sample.' },
+    { t: 'evaluation', q: 'Why build a fixed golden test set before changing the chunk size?', o: ['To train the LLM', 'To compare before and after on exactly the same questions', 'To speed up search', 'It is required by vector databases'], a: 1, x: 'A fixed test set turns “I think it is better” into a measurement. Re-running it after every change is regression testing.' },
+    { t: 'evaluation', q: 'Each test question has exactly one correct chunk. What is the highest possible precision@5?', o: ['1.0', '0.5', '0.2', '5'], a: 2, x: 'At best 1 of the 5 retrieved chunks is correct: 1 ÷ 5 = 0.2. That is why precision and recall are read together, always with k stated.' },
+    { t: 'evaluation', q: 'Which metric needs a reference (ground-truth) answer?', o: ['Faithfulness', 'Answer relevance', 'Context recall', 'None of them'], a: 2, x: 'Context recall asks whether retrieval found everything the reference answer needs, so it needs that reference. Faithfulness and answer relevance only compare question, context and answer.' },
   ];
 
   const GLOSS = [
@@ -1316,7 +1445,17 @@ const Data = (() => {
     ['Grounding', 'Making the answer rely on supplied context, not model memory.'],
     ['Lost in the middle', 'LLMs often overlook information placed in the middle of long contexts.'],
     ['Faithfulness', 'Whether every claim in the answer is supported by the retrieved context.'],
-    ['Recall@k / hit rate', 'Whether the relevant chunk appears in the top-k results.'],
+    ['Golden dataset', 'A fixed set of test questions with their correct chunks and reference answers.'],
+    ['Hit rate@k', 'Share of questions with at least one correct chunk in the top k.'],
+    ['Recall@k', 'Share of all correct chunks for a question that appear in the top k.'],
+    ['Precision@k', 'Share of the top-k retrieved chunks that are correct.'],
+    ['MRR', 'Mean reciprocal rank: average of 1 ÷ (rank of first correct chunk); rewards correct chunks near the top.'],
+    ['Answer relevance', 'Whether the answer addresses the question that was asked.'],
+    ['Context recall', 'Whether retrieval found everything the reference answer needs.'],
+    ['Context precision / relevance', 'Whether the retrieved chunks are actually about the question.'],
+    ['RAG triad', 'Context relevance, groundedness and answer relevance: the three checks between question, context and answer.'],
+    ['LLM-as-judge', 'Using a strong LLM with a rubric to grade answers at scale.'],
+    ['Regression testing', 'Re-running the same test set after every change to see whether quality went up or down.'],
   ];
 
   // Meaning map: hand-placed 2D sketch (x 0–900, y 0–470), cluster colour index c.
@@ -1355,7 +1494,16 @@ const Data = (() => {
   // Re-ranking demo: illustrative cross-encoder scores for "Can I carry over my sick days?"
   const CROSS = { c11: 0.94, c4: 0.46, c2: 0.12, c5: 0.31, c1: 0.07, c3: 0.04, c6: 0.02, c8: 0.02, c7: 0.01, c9: 0.01, c10: 0.01 };
 
-  return { TOPICS, QUIZ, GLOSS, MAP, MAPQ, MAPN, SEARCH_PRESETS, RRF_QS, CROSS };
+  // Evaluation test set: question + ids of the chunks that truly answer it.
+  const EVAL_SET = [
+    ['How many sick days do I get?', ['c4']], ['What is Form HR-27?', ['c7']], ['My computer is broken, who do I contact?', ['c9']],
+    ['Is lunch paid when I meet a customer?', ['c8']], ['Can I carry over my medical leave?', ['c11']], ['When must I submit a leave request?', ['c3']],
+    ['Do I need a doctor note if I am ill for 4 days?', ['c5']], ['Which leave can I carry over to next year?', ['c2', 'c11']],
+  ];
+  const SHORT = { c1: '24 days annual', c2: 'annual carry-over', c3: 'request 2 weeks ahead', c4: '12 days medical', c11: 'medical: no carry-over',
+    c5: 'doctor’s certificate', c6: 'expenses in 30 days', c7: 'Form HR-27', c8: 'client meals', c9: 'laptop ticket', c10: 'never share password' };
+
+  return { TOPICS, QUIZ, GLOSS, MAP, MAPQ, MAPN, SEARCH_PRESETS, RRF_QS, CROSS, EVAL_SET, SHORT };
 })();
 if (typeof module !== 'undefined') module.exports = Data;
 
@@ -2026,6 +2174,98 @@ function initPrompt() {
   upd();
 }
 
+// ---------- evaluation: retrieval scorecard ----------
+function initEval() {
+  const ids = CORPUS.map((c) => c.id);
+  const M = { kw: 'Keyword', sem: 'Semantic', hyb: 'Hybrid (RRF)' };
+  const run = (m, q) => {
+    const kw = Core.bm25(q, CORPUS).map((x) => x.score), se = Core.semanticScores(q, CORPUS);
+    const kr = Core.ranks(kw).filter((i) => kw[i] > 0), sr = Core.ranks(se).filter((i) => se[i] > 0);
+    if (m === 'kw') return kr.map((i) => ids[i]);
+    if (m === 'sem') return sr.map((i) => ids[i]);
+    const f = Core.rrf([kr, sr], 60, ids.length);
+    return Core.ranks(f).filter((i) => f[i] > 0).map((i) => ids[i]);
+  };
+  const score = (m, k) => {
+    const per = Data.EVAL_SET.map(([q, g]) => { const r = run(m, q); return { q, g, r, s: Core.evalAtK(r, g, k) }; });
+    const avg = (key) => per.reduce((t, p) => t + p.s[key], 0) / per.length;
+    return { per, hit: avg('hit'), recall: avg('recall'), precision: avg('precision'), mrr: avg('rr') };
+  };
+  let m = 'kw';
+  const seg = $('#evMethod');
+  seg.innerHTML = Object.entries(M).map(([k, l]) => `<button data-m="${k}" aria-pressed="${k === m}">${l}</button>`).join('');
+  seg.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; m = b.dataset.m; $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); };
+  const notes = {
+    kw: 'Keyword search misses every question worded differently from the handbook: “sick” vs “medical”, “computer” vs “laptop”, even “submit” vs “submitted” (no stemming).',
+    sem: 'Our toy embedding model was hand-built for this handbook, so it does unusually well here. Real systems are rarely this tidy, which is exactly why you measure.',
+    hyb: 'Hybrid finds a correct chunk for every question by k = 3, but at k = 1 it ranks some answers lower than semantic alone, because keyword noise pulls wrong chunks up. Evaluation is how you discover this for your own data, instead of assuming hybrid always wins.',
+  };
+  function draw() {
+    const k = +$('#evK').value;
+    $('#evKV').textContent = k;
+    const S = score(m, k);
+    $('#evRead').innerHTML = [['Hit rate@' + k, S.hit], ['Recall@' + k, S.recall], ['Precision@' + k, S.precision], ['MRR@' + k, S.mrr]].map(([l, v], i) => `<div class="${i === 0 ? 'big' : ''}"><b>${f2(v)}</b>${l}</div>`).join('');
+    $('#evTable').innerHTML = `<thead><tr><th>Test question</th><th>Top ${k} retrieved (green = correct)</th><th>First correct at</th></tr></thead><tbody>` +
+      S.per.map((p) => { const top = p.r.slice(0, k); const first = top.findIndex((id) => p.g.includes(id)); return `<tr><td>${esc(p.q)}</td><td><div class="chips">${top.length ? top.map((id) => `<span class="chip ${p.g.includes(id) ? 'ok' : ''}">${esc(Data.SHORT[id])}</span>`).join('') : '<span class="muted small">nothing matched</span>'}</div></td><td>${first < 0 ? '<span style="color:var(--acc);font-weight:700">missed</span>' : `rank ${first + 1}`}</td></tr>`; }).join('') + '</tbody>';
+    $('#evNote').innerHTML = notes[m] + (k > 1 ? ` Precision drops as k grows: with one correct chunk per question the best possible precision@${k} is ${f2(1 / k)}.` : '');
+    const all = Object.keys(M).map((x) => [x, score(x, k)]);
+    $('#evCompare').innerHTML = [['hit', 'Hit rate'], ['mrr', 'MRR'], ['precision', 'Precision']].map(([key, l]) => `<div class="cmp"><h4>${l}@${k}</h4><div class="bars">${all.map(([x, s]) => `<div class="bar"><span>${M[x].replace(' (RRF)', '')}</span><i style="width:${s[key] * 100}%;background:${x === m ? 'var(--acc)' : 'var(--k1)'}"></i><em>${f2(s[key])}</em></div>`).join('')}</div></div>`).join('');
+  }
+  $('#evK').addEventListener('input', draw);
+  draw();
+}
+
+// ---------- evaluation: faithfulness checker ----------
+function initFaith() {
+  const Q = 'How many sick days do I get, and can I carry unused ones over?';
+  const ctx = [byId.c4.text, byId.c5.text];
+  const claims = [
+    ['You get up to 12 days of paid medical leave per year.', 1, 'Supported by [1]'],
+    ['You need a doctor’s certificate after three consecutive days off.', 1, 'Supported by [2]'],
+    ['Unused medical leave days can be carried over to next year.', 0, 'Not in the context'],
+  ];
+  const notes = [
+    'A question, the two chunks the retriever returned, and the LLM’s answer. It reads smoothly. Is it trustworthy?',
+    'Step one of a faithfulness check: break the answer into separate factual claims. (An LLM judge usually does this.)',
+    'Check each claim against the retrieved context only, not against what you happen to know. Claim 3 is in neither chunk: the model filled the gap itself.',
+    'Faithfulness = supported claims ÷ all claims = 2 ÷ 3 ≈ 0.67. The root cause is retrieval: the chunk “Medical leave cannot be carried over.” was never fetched (low context recall), so the model guessed, and guessed wrong. Fix retrieval, and tell the model to say “I don’t know” for unsupported parts.',
+  ];
+  stepper('fCtrl', 4, (i) => {
+    const left = `<div><h4>Question</h4><div class="bub">${esc(Q)}</div><h4 style="margin-top:12px">Retrieved context</h4>${ctx.map((t, j) => `<p class="chip kc" style="--c:${kc(j + 1)};margin:6px 0">[${j + 1}] ${esc(t)}</p>`).join('')}</div>`;
+    let right = '<div><h4>LLM answer</h4>';
+    if (i === 0) right += `<div class="bub">${claims.map((c) => esc(c[0])).join(' ')}</div>`;
+    else right += claims.map(([t, ok, why], j) => `<div class="claim ${i >= 2 ? (ok ? 'ok' : 'no') : ''}"><span><b>Claim ${j + 1}.</b> ${esc(t)}</span>${i >= 2 ? `<span class="tag ${ok ? 'ok' : 'bad'}">${why}</span>` : ''}</div>`).join('');
+    if (i === 3) right += `<h4 style="margin-top:14px">Faithfulness: <span style="color:var(--acc)">0.67</span></h4><div class="meter">${claims.map((c) => `<i class="${c[1] ? 'ok' : 'no'}"></i>`).join('')}</div><p class="small" style="margin:0">Answer relevance: high (it answers both parts). Context recall: low (a needed chunk is missing).</p>`;
+    $('#fStage').innerHTML = left + right + '</div>';
+    $('#fNote').textContent = notes[i];
+  });
+}
+
+// ---------- evaluation: RAG triad ----------
+function initTriad() {
+  const svg = $('#triSvg');
+  const P = { q: [230, 76], c: [70, 300], a: [390, 300] };
+  const E = [
+    ['q', 'c', 'Context relevance', 'Question ↔ Context', 'Are the retrieved chunks actually about the question? Low scores point to retrieval: chunking, embeddings, k, hybrid search. (RAGAS calls a version of this context precision.)', [116, 180, -55]],
+    ['c', 'a', 'Faithfulness (groundedness)', 'Context ↔ Answer', 'Is every claim in the answer supported by the retrieved chunks? Low scores mean the LLM is adding things from memory or inventing: tighten the prompt, ask for citations, lower temperature.', [230, 330, 0]],
+    ['q', 'a', 'Answer relevance', 'Question ↔ Answer', 'Does the answer address what was asked, completely and without waffle? Low scores point to the prompt or the model, or to retrieval that sent the model off-topic.', [344, 180, 55]],
+  ];
+  let sel = 1;
+  $('#triBtns').innerHTML = E.map((e, i) => `<button aria-pressed="${i === sel}">${e[2]}</button>`).join('');
+  $('#triBtns').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sel = $$('#triBtns button').indexOf(b); draw(); };
+  svg.addEventListener('click', (e) => { const g = e.target.closest('.edge'); if (g) { sel = +g.dataset.i; draw(); } });
+  function draw() {
+    $$('#triBtns button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === sel)));
+    svg.innerHTML = E.map(([a, b, name, , , [lx, ly, rot]], i) => {
+      const on = i === sel;
+      return `<g class="edge" data-i="${i}"><line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="transparent" stroke-width="28"/><line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${on ? 'var(--acc)' : 'var(--line)'}" stroke-width="${on ? 7 : 4}" stroke-linecap="round"/><text x="${lx}" y="${ly}" transform="rotate(${rot} ${lx} ${ly})" text-anchor="middle" font-size="14" font-weight="700" fill="${on ? 'var(--acc)' : 'var(--mute)'}">${name}</text></g>`;
+    }).join('') + Object.entries({ q: 'Question', c: 'Retrieved context', a: 'Answer' }).map(([k, l]) => `<circle cx="${P[k][0]}" cy="${P[k][1]}" r="30" fill="var(--ink)"/><text x="${k === 'c' ? 30 : k === 'a' ? 430 : P[k][0]}" y="${P[k][1] + (k === 'q' ? -40 : 56)}" text-anchor="${k === 'c' ? 'start' : k === 'a' ? 'end' : 'middle'}" font-size="16" font-weight="800" fill="var(--ink)">${l}</text>`).join('');
+    const e = E[sel];
+    $('#triText').innerHTML = `<h3 style="margin-top:0">${e[2]}</h3><p class="kicker">${e[3]}</p><p>${e[4]}</p>`;
+  }
+  draw();
+}
+
 // ---------- quiz ----------
 const QZ = { ans: {} };
 function initQuiz(saved) {
@@ -2093,7 +2333,7 @@ function initNav() {
 
 // ---------- boot ----------
 function start(data) {
-  const parts = [initHero, initPipeline, initChunking, initEmbeddings, initCosine, initIVF, initHNSW, initSearch, initEncoders, initRRF, initRerank, initReindex, initPrompt, () => initQuiz(data && data.quiz), initGlossary, initNav];
+  const parts = [initHero, initPipeline, initChunking, initEmbeddings, initCosine, initIVF, initHNSW, initSearch, initEncoders, initRRF, initRerank, initReindex, initPrompt, initEval, initFaith, initTriad, () => initQuiz(data && data.quiz), initGlossary, initNav];
   const errs = [];
   for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }
   document.documentElement.dataset.errors = errs.join(' | ');

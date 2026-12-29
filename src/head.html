@@ -257,6 +257,27 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
 .ping{animation:ping .5s ease-out backwards}
 @keyframes ping{from{r:9;opacity:.2}}
 
+/* evaluation */
+.evt td,.evt th{font-size:14.5px}
+.evt td:first-child{min-width:200px}
+.chip.ok{background:color-mix(in srgb,var(--ok) 20%,transparent);border-color:var(--ok);font-weight:700}
+.evt .chips{flex-wrap:nowrap}
+.cmp h4{margin:0 0 6px;font-size:15px}
+.cmp .bar{grid-template-columns:90px minmax(0,1fr) 44px}
+.faith{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.faith h4{margin:0 0 6px}
+.claim{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);margin-top:6px;font-size:15px;transition:border-color .4s}
+.claim.ok{border-color:var(--ok)}.claim.no{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.meter{display:flex;gap:4px;height:18px;margin:8px 0}
+.meter i{flex:1;border-radius:4px;background:var(--line)}
+.meter i.ok{background:var(--ok)}.meter i.no{background:var(--acc)}
+.tri text{font-family:inherit}
+.edge{cursor:pointer}
+.quad{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:stretch}
+.qh{font-weight:700;font-size:14px;color:var(--mute);align-self:center}
+.qc{padding:10px 12px;border-radius:10px;background:var(--panel);font-size:14.5px;border:2px solid var(--line)}
+.qc.ok{border-color:var(--ok)}.qc.bad{border-color:var(--acc)}.qc.warn{border-color:var(--k2)}
+
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
