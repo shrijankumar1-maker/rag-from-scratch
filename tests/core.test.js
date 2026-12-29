@@ -1,0 +1,114 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { DOC, CORPUS } = require('../src/corpus.js');
+const C = require('../src/core.js');
+
+const inBounds = (r) => r.every((c) => c.s >= 0 && c.e <= DOC.length && c.s < c.e);
+const texts = (r) => r.map((c) => DOC.slice(c.s, c.e));
+
+test('fixed-size chunks respect size and overlap', () => {
+  const r = C.chunkFixed(DOC, 200, 50);
+  assert.ok(inBounds(r));
+  assert.ok(r.every((c) => c.e - c.s <= 200));
+  assert.equal(r[1].s, 150); // step = size - overlap
+  assert.equal(r.at(-1).e, DOC.length);
+});
+
+test('fixed-size: overlap >= size does not loop forever', () => {
+  const r = C.chunkFixed(DOC, 100, 100);
+  assert.ok(r.length > 0 && r.length <= DOC.length);
+});
+
+test('sentence chunks never cut a sentence', () => {
+  const r = C.chunkSentences(DOC, 2);
+  assert.ok(inBounds(r));
+  for (const t of texts(r)) assert.match(t, /([.!?]|[A-Za-z])$/);
+  assert.ok(texts(r).some((t) => t.endsWith('carried over to the next year.')));
+});
+
+test('paragraph chunks split on blank lines; headings become their own tiny chunks', () => {
+  const t = texts(C.chunkParagraphs(DOC));
+  assert.ok(t.includes('## Medical leave'));
+  assert.ok(t.some((x) => x.startsWith('Employees can take up to 12 days')));
+});
+
+test('recursive chunks stay under the size limit', () => {
+  for (const size of [80, 150, 300, 600]) {
+    const r = C.chunkRecursive(DOC, size);
+    assert.ok(inBounds(r));
+    assert.ok(r.every((c) => c.e - c.s <= size), `size ${size}`);
+  }
+  // with a generous limit, sections stay whole (split at paragraph breaks first)
+  const big = texts(C.chunkRecursive(DOC, 600));
+  assert.ok(big.some((x) => x.includes('## Medical leave') && x.includes('cannot be carried over')));
+});
+
+test('structure chunks: one per heading section', () => {
+  const t = texts(C.chunkStructure(DOC));
+  assert.equal(t.length, 5);
+  assert.ok(t[2].startsWith('## Medical leave') && t[2].endsWith('cannot be carried over.'));
+});
+
+test('semantic chunks cut at topic changes', () => {
+  const t = texts(C.chunkSemantic(DOC, 0.3).chunks);
+  const med = t.find((x) => x.includes('12 days of paid medical'));
+  assert.ok(med.includes("doctor's certificate"), 'medical sentences stay together');
+  assert.ok(!med.includes('Travel expenses'), 'travel starts a new chunk');
+  const it = t.find((x) => x.includes('laptop stops'));
+  assert.ok(!it.includes('receipts'));
+});
+
+test('cosine / dot / euclid basics and zero vector', () => {
+  assert.equal(C.cosine([1, 0], [2, 0]), 1);
+  assert.equal(Math.round(C.cosine([1, 0], [0, 3]) * 1e6), 0);
+  assert.equal(C.cosine([1, 0], [-1, 0]), -1);
+  assert.equal(C.cosine([0, 0], [1, 1]), 0);
+  assert.equal(C.dot([1, 2], [3, 4]), 11);
+  assert.equal(C.euclid([0, 0], [3, 4]), 5);
+});
+
+test('semantic search: "sick days" finds medical leave without sharing the word', () => {
+  const s = C.semanticScores('How many sick days do I get?', CORPUS);
+  const best = CORPUS[s.indexOf(Math.max(...s))];
+  assert.equal(best.id, 'c4');
+});
+
+test('keyword search: exact code "Form HR-27" wins', () => {
+  const k = C.bm25('What is Form HR-27?', CORPUS);
+  const top = k.map((x, i) => [x.score, i]).sort((a, b) => b[0] - a[0])[0][1];
+  assert.equal(CORPUS[top].id, 'c7');
+  assert.ok(k[top].hits.includes('hr-27'));
+});
+
+test('keyword search: "sick" matches nothing in medical chunk', () => {
+  const k = C.bm25('sick', CORPUS);
+  assert.ok(k.every((x) => x.score === 0));
+});
+
+test('nonsense query gives zeros, never NaN', () => {
+  const s = C.semanticScores('zzz qqq', CORPUS);
+  assert.ok(s.every((x) => x === 0));
+  const h = C.hybrid(C.bm25('zzz', CORPUS).map((x) => x.score), s, 0.5);
+  assert.ok(h.every((x) => x === 0));
+});
+
+test('hybrid blends normalised scores', () => {
+  const h = C.hybrid([2, 1, 0], [0, 0.5, 1], 0.5);
+  assert.deepEqual(h.map((x) => +x.toFixed(2)), [0.5, 0.5, 0.5]);
+  assert.deepEqual(C.hybrid([2, 1, 0], [0, 0.5, 1], 1), [0, 0.5, 1]);
+});
+
+test('RRF: rewards chunks ranked well in both lists', () => {
+  // list = array of item indices in rank order
+  const f = C.rrf([[0, 1, 2], [2, 1, 0]], 60, 3);
+  // item 1 is 2nd in both: 2/62 = 0.03226 ; items 0 and 2: 1/61 + 1/63 = 0.03227
+  assert.ok(Math.abs(f[1] - 2 / 62) < 1e-9);
+  assert.ok(Math.abs(f[0] - (1 / 61 + 1 / 63)) < 1e-9);
+  const g = C.rrf([[0, 1], [1, 2]], 60, 3);
+  assert.equal(g.indexOf(Math.max(...g)), 1);
+  assert.equal(g[2] > 0 && g[0] > 0, true);
+});
+
+test('ranks(): indices sorted by score, best first', () => {
+  assert.deepEqual(C.ranks([0.2, 0.9, 0.5]), [1, 2, 0]);
+});

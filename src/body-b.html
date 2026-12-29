@@ -1,0 +1,334 @@
+
+<!-- ============ SIMILARITY ============ -->
+<section class="band" id="similarity">
+<div class="wrap">
+  <h2>Cosine similarity: do two arrows point the same way?</h2>
+  <p class="lede">Think of every vector as an arrow from the centre. The <b>direction</b> carries the meaning. Cosine similarity only asks how closely two arrows point in the same direction.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>Two hikers walking <b>north-east</b>. One has walked 2 km, the other 10 km. They are far apart (large Euclidean distance) but heading the same way (cosine similarity 1). For meaning, the heading is what matters, not how far each has walked. A hiker going south-west is heading the opposite way (−1); one going north-west is at a right angle (0).</p></div>
+
+  <div class="split">
+    <div class="panel cos">
+      <svg id="cosSvg" viewBox="0 0 440 440" role="img" aria-label="Two draggable vectors"></svg>
+      <p class="note">Drag the round handles at the arrow tips. A is the question, B is a chunk.</p>
+      <div class="seg" id="cosPresets"></div>
+      <label style="display:flex;gap:10px;align-items:center;margin-top:10px;min-height:44px"><input type="checkbox" id="cosNorm" style="width:22px;height:22px;accent-color:var(--acc)"> Normalise both arrows to length 1</label>
+    </div>
+    <div>
+      <div class="read" id="cosRead"></div>
+      <div class="gauge" id="cosGauge"><i></i><span style="left:0%">−1 opposite</span><span style="left:50%">0 unrelated</span><span style="left:100%">1 same</span></div>
+      <p id="cosVerdict" style="margin-top:34px;font-weight:600" aria-live="polite"></p>
+      <h3>Three ways to measure “close”</h3>
+      <table class="rule stack">
+        <thead><tr><th>Measure</th><th>Looks at</th><th>Better when</th></tr></thead>
+        <tbody>
+          <tr><td>Cosine similarity</td><td>Angle only (ignores length)</td><td>Higher (1 is best, 0 unrelated, −1 opposite)</td></tr>
+          <tr><td>Dot product</td><td>Angle and length together</td><td>Higher</td></tr>
+          <tr><td>Euclidean (L2) distance</td><td>Straight-line gap between the tips</td><td>Lower (0 means identical)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="split" style="margin-top:20px">
+    <div>
+      <h3>The nuances examiners like</h3>
+      <ul>
+        <li><b>Cosine ignores length.</b> Try the first preset: B is three times longer than A but points the same way, so cosine is exactly 1 while the Euclidean distance is large.</li>
+        <li><b>Normalised vectors make them agree.</b> If every vector is scaled to length 1, cosine and dot product give the same number, and Euclidean distance gives the same <i>ranking</i>. Many embedding models output normalised vectors, so databases use the faster dot product.</li>
+        <li><b>Similarity vs distance.</b> Vector databases often report <b>cosine distance = 1 − cosine similarity</b>. Then <i>lower is better</i>. Read the docs before sorting!</li>
+        <li><b>Scores are relative, not percentages.</b> 0.82 does not mean “82% relevant”. One model’s good match might score 0.8, another’s 0.5. Thresholds must be tuned per model.</li>
+        <li><b>In practice</b> text embeddings rarely point in opposite directions; most real scores fall between 0 and 1.</li>
+        <li><b>Use the metric the embedding model was trained for</b> (its documentation says which).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Check yourself</h3>
+      <details class="think"><summary>Chunk A has cosine distance 0.08 to the question; chunk B has 0.41. Which is more relevant?</summary><div>Chunk A. It is a <i>distance</i>, so smaller means closer. As similarity: A is 0.92 and B is 0.59.</div></details>
+      <details class="think"><summary>Two vectors meet at 90°. What is the cosine similarity and what does it mean?</summary><div>0. The arrows share no direction at all, so the texts are unrelated in meaning (not opposite: that would be −1 at 180°).</div></details>
+      <details class="think"><summary>Why prefer cosine over raw Euclidean distance for vectors that are not normalised?</summary><div>Arrow length can depend on things like text length or word frequency rather than meaning. Cosine only compares direction, so a long chunk and a short question about the same topic still score as similar.</div></details>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ VECTOR DB ============ -->
+<section class="band alt" id="vectordb">
+<div class="wrap">
+  <h2>Vector databases: finding the nearest arrows, fast</h2>
+  <p class="lede">A vector database stores millions of vectors and answers one question very quickly: <i>which stored vectors are closest to this one?</i> This is called <b>k-nearest-neighbour (kNN) search</b>.</p>
+
+  <div class="split">
+    <div>
+      <h3>What one record looks like</h3>
+      <pre class="prompt" style="white-space:pre">{
+  "id":       "handbook-medical-01",
+  "vector":   [0.12, -0.48, 0.03, … 384 numbers],
+  "text":     "Employees can take up to 12 days of
+               paid medical leave per year.",
+  "metadata": { "source": "handbook.md",
+                "section": "Medical leave",
+                "dept": "HR", "updated": "2026-03-01" }
+}</pre>
+      <p>The vector is used to <b>search</b>; the text is what gets <b>sent to the LLM</b>; the metadata is used to <b>filter and cite</b>.</p>
+    </div>
+    <div>
+      <h3>Exact search vs approximate search</h3>
+      <ul>
+        <li><b>Exact (brute force / “flat”)</b>: compare the question with every stored vector. Always finds the true nearest, but with 50 million vectors that is far too slow.</li>
+        <li><b>Approximate nearest neighbour (ANN)</b>: use a clever index to check only a small part of the data. Much faster, at the cost of sometimes missing a true neighbour. The share of true neighbours found is called <b>recall</b>.</li>
+        <li>The core trade-off: <b>speed vs recall vs memory</b>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Finding a book in a huge <b>library</b>. Brute force reads the spine of every book in the building: guaranteed, but painfully slow. IVF first walks to the right <i>section</i> (the nearest cluster centre) and searches only those shelves. Much faster, but if the book you wanted was shelved in the section next door, you miss it, unless you also check neighbouring sections (higher nprobe).</p></div>
+  <h3>See it: brute force vs clusters (IVF)</h3>
+  <p><b>IVF</b> (inverted file index) groups vectors into clusters ahead of time. At query time it first finds the nearest cluster centres (×), then searches only inside the closest few clusters (<b>nprobe</b>). Click or tap the map to move the question (★). Try placing it near a border between two clusters with nprobe = 1.</p>
+  <div class="panel ivf">
+    <div class="ctrl">
+      <div class="seg" id="ivfMode" role="group" aria-label="Search method"></div>
+      <label class="rng"><span>Clusters searched (nprobe): <b id="npV">1</b></span><input type="range" id="np" min="1" max="6" value="1"></label>
+    </div>
+    <div class="ctrl">
+      <label style="flex:1;min-width:160px">Filter by department<select id="ivfDept"><option value="">No filter</option><option>HR</option><option>Finance</option><option>IT</option></select></label>
+      <div class="seg" id="ivfWhen" role="group" aria-label="When the filter is applied"></div>
+    </div>
+    <svg id="ivfSvg" viewBox="0 0 900 430" role="img" aria-label="Scatter of stored vectors"></svg>
+    <div class="read" id="ivfRead" style="margin-top:12px"></div>
+    <p id="ivfNote" class="note" aria-live="polite"></p>
+  </div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>HNSW: highways, then local roads</h3>
+      <p><b>HNSW</b> (Hierarchical Navigable Small World) is the most popular ANN index. It links vectors into a graph with several layers. The top layer has few points and long jumps, like motorways. Each lower layer adds more points and shorter links. Search starts at the top, hops greedily towards the question, then drops a layer and repeats until it reaches the bottom, where every vector lives.</p>
+      <p>It is fast and has high recall, but it uses extra memory for all those links.</p>
+      <div class="analogy"><b>Real-life analogy</b><p>Travelling to a friend’s house in another country: a <b>flight</b> gets you to the right city (top layer), a <b>train</b> to the right neighbourhood (middle layer), then you <b>walk</b> the last few streets (bottom layer). You never check every street in the world.</p></div>
+    </div>
+    <div class="panel hnsw"><svg id="hnswSvg" viewBox="0 0 520 330" role="img" aria-label="HNSW layered graph"></svg><p id="hnswNote" class="note" aria-live="polite"></p><div class="ctrl" id="hnswCtrl"></div></div>
+  </div>
+
+  <div class="split" style="margin-top:10px">
+    <div>
+      <h3>Metadata filtering: pre vs post</h3>
+      <ul>
+        <li><b>Pre-filter</b>: keep only matching records (say dept = HR), then search among them. You get k results, all relevant to the filter.</li>
+        <li><b>Post-filter</b>: search everything for the top k, then throw away the non-matching ones. You may end up with <i>fewer than k</i>, even zero. Try it in the demo above.</li>
+      </ul>
+      <div class="analogy"><b>Real-life analogy</b><p>Online shopping. Pre-filter is ticking “Cookbooks” <i>before</i> sorting by bestseller: you see the top 5 cookbooks. Post-filter is taking the top 5 bestsellers of the <i>whole shop</i> and then crossing out everything that is not a cookbook: you might be left with one.</p></div>
+      <h3>Keeping the index fresh</h3>
+      <p>When a document changes, delete its old chunks (find them by a document id in the metadata) and insert the new ones (“upsert”). A stale index is one of the most common reasons for out-of-date answers.</p>
+    </div>
+    <div>
+      <h3>Libraries vs databases</h3>
+      <table class="rule stack">
+        <thead><tr><th>Type</th><th>Examples</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td>Index library</td><td>FAISS, Annoy, hnswlib</td><td>Fast similarity search in memory; you handle storage, metadata, updates</td></tr>
+          <tr><td>Vector database</td><td>Chroma, Pinecone, Weaviate, Qdrant, Milvus</td><td>Storage, metadata filters, add/update/delete, scaling, APIs</td></tr>
+          <tr><td>Extension</td><td>pgvector (PostgreSQL), Elasticsearch / OpenSearch vectors</td><td>Vector search inside a database you already run</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted">Other ANN ideas you may meet: <b>PQ</b> (product quantisation) compresses vectors to save memory at a small accuracy cost.</p>
+    </div>
+  </div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>You ask for the top 5 HR chunks and receive only 2. The database has hundreds of HR chunks. Why?</summary><div>The filter was applied after the search (post-filtering). The global top 5 contained only 2 HR chunks, and the other 3 were discarded. Use pre-filtering, or ask for more candidates before filtering.</div></details>
+  <details class="think"><summary>Raising nprobe in IVF from 1 to 6 (all clusters). What happens to speed and recall?</summary><div>Recall rises to 100% because every cluster is searched, but the speed advantage disappears: it becomes a brute-force search plus the extra step of checking cluster centres.</div></details>
+</div>
+</section>
+
+<!-- ============ SEARCH ============ -->
+<section class="band" id="search">
+<div class="wrap">
+  <h2>Keyword search vs semantic search</h2>
+  <p class="lede">Keyword search matches <b>words</b>. Semantic search matches <b>meaning</b>. Each fails where the other shines, which is why real systems often use both.</p>
+
+  <div class="panel">
+    <label for="sq" class="small muted">Question (pick one or type your own)</label>
+    <input type="search" id="sq" value="How many sick days do I get?">
+    <div class="seg" id="sPresets" style="margin:8px 0"></div>
+    <div class="ctrl">
+      <label class="rng"><span>Hybrid weight: <b id="aV"></b></span><input type="range" id="alpha" min="0" max="100" value="50" aria-label="Hybrid weight, 0 keyword only, 100 semantic only"></label>
+      <label class="rng"><span>Top-k sent to the LLM: <b id="kV">3</b></span><input type="range" id="topk" min="1" max="5" value="3"></label>
+    </div>
+    <p id="sNote" class="tip" aria-live="polite" style="max-width:none"></p>
+    <div class="res" id="sRes"></div>
+    <p class="note">The green outline marks the chunk that truly answers the question. Highlighted words are exact keyword matches. Semantic scores come from our 10-direction toy model.</p>
+  </div>
+  <div class="analogy"><b>Real-life analogy</b><p><b>Keyword search is Ctrl+F</b>: brilliant for “HR-27”, useless if you type “sick” and the page says “medical”. <b>Semantic search is a helpful pharmacist</b>: you say “something for a pounding head” and get paracetamol, even though you never said the word, but ask for product code 40127 and they look puzzled. <b>Hybrid</b> is a shop with both a barcode scanner and a knowledgeable assistant.</p></div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>Keyword (lexical) search: BM25</h3>
+      <p>BM25 is the standard keyword-ranking method, an improved TF-IDF. Without the formula, it rewards three things:</p>
+      <ul>
+        <li><b>Term frequency</b>: a chunk that mentions the word more scores higher, with diminishing returns.</li>
+        <li><b>Rarity (IDF)</b>: rare words across the collection count far more. “HR-27” appears once, so it is a powerful clue; “days” appears everywhere, so it barely helps.</li>
+        <li><b>Length normalisation</b>: long chunks do not win just by containing more words.</li>
+      </ul>
+      <p><b>Strong at:</b> exact codes, IDs, names, acronyms, error messages; fast; easy to explain.<br><b>Weak at:</b> synonyms and paraphrase (“sick” vs “medical”). This is called the <b>vocabulary mismatch</b> problem.</p>
+    </div>
+    <div>
+      <h3>Semantic (dense) search</h3>
+      <p>Embed the question, then find chunks whose vectors point the same way (cosine similarity).</p>
+      <p><b>Strong at:</b> synonyms, paraphrased questions, natural language, other languages.<br><b>Weak at:</b> exact identifiers and rare names (“HR-27” means little to an embedding model), and it can return text that is “about the same topic” but does not answer.</p>
+      <h3>Hybrid search</h3>
+      <p>Run both and merge the lists. Raw scores live on different scales (BM25 might be 7.3, cosine 0.82), so we either rescale and blend them with a weight (as in the slider) or use <b>Reciprocal Rank Fusion (RRF)</b>, which combines the <i>rank positions</i> instead of the scores.</p>
+      <h3>Top-k</h3>
+      <p>How many chunks to pass to the LLM. Too few and the answer may be missing (low recall). Too many and you add noise, cost and the risk of the model overlooking the right one. Some systems also use a minimum similarity threshold. A <b>re-ranker</b> can re-order a wider set of candidates before picking the final k: see the <a href="#better">next chapter</a>.</p>
+    </div>
+  </div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>Users search for “error E-4012” and get generic troubleshooting pages. You use pure semantic search. What do you change?</summary><div>Add keyword search (hybrid). An exact, rare code is exactly what BM25 is good at and what embeddings are weak at.</div></details>
+  <details class="think"><summary>Why can’t we just add the BM25 score and the cosine score together?</summary><div>They are on different scales: BM25 is unbounded (5, 12, 30…), while cosine is mostly 0–1. Adding them lets BM25 dominate. Rescale both first, or use RRF, which only uses rank positions.</div></details>
+</div>
+</section>
+
+<!-- ============ PROMPT ============ -->
+<section class="band alt" id="prompt">
+<div class="wrap">
+  <h2>Augment and generate: building the final prompt</h2>
+  <p class="lede">The “A” in RAG. The retrieved chunks are pasted into a prompt template together with instructions and the user’s question. Then the LLM writes the answer.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>Briefing a <b>lawyer</b>. You hand over a folder of exhibits (the retrieved chunks), the house rules (“rely only on these exhibits; if they don’t cover it, say so”) and the client’s question. The lawyer writes an opinion citing “Exhibit 1, Exhibit 2”. The context window is the size of the lawyer’s desk: only so many papers fit. Pile on 25 folders and the ones in the middle of the stack get skimmed.</p></div>
+
+  <div class="split">
+    <div class="panel">
+      <div class="prompt" id="prm"></div>
+      <div class="ctrl" id="prmCtrl"></div>
+    </div>
+    <div>
+      <div id="prmText" aria-live="polite"></div>
+      <h3>Will it fit? The context-window budget</h3>
+      <p class="small">Everything shares one window: instructions, chunks, question <i>and</i> the answer the model writes.</p>
+      <div class="ctrl">
+        <label class="rng"><span>Chunks (k): <b id="bkV"></b></span><input type="range" id="bk" min="1" max="20" value="5"></label>
+        <label class="rng"><span>Tokens per chunk: <b id="bsV"></b></span><input type="range" id="bs" min="100" max="1500" step="50" value="400"></label>
+      </div>
+      <label class="small muted" for="bw">Model context window</label>
+      <select id="bw"><option value="4096">4,096 tokens (small, older models)</option><option value="8192" selected>8,192 tokens</option><option value="32768">32,768 tokens</option><option value="128000">128,000 tokens</option></select>
+      <div class="budget" id="bBar"></div>
+      <div class="legend"><span style="--c:var(--k5)">Instructions 300</span><span style="--c:var(--k1)">Chunks</span><span style="--c:var(--k2)">Question 50</span><span style="--c:var(--ok)">Reserved for answer 1,000</span></div>
+      <p id="bNote" style="font-weight:600"></p>
+    </div>
+  </div>
+
+  <div class="split" style="margin-top:20px">
+    <div>
+      <h3>What makes a good RAG prompt</h3>
+      <ul>
+        <li><b>Grounding instruction</b>: “Answer only from the context.”</li>
+        <li><b>An escape hatch</b>: “If the answer is not in the context, say you don’t know.” This turns a likely hallucination into an honest “I don’t know”.</li>
+        <li><b>Numbered sources</b> so the model can cite [1], [2], and people can check the answer.</li>
+        <li><b>Low temperature</b> (less randomness) for factual answers.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>More context is not always better</h3>
+      <ul>
+        <li><b>Lost in the middle</b>: models pay most attention to the beginning and end of a long prompt. A key fact buried at position 13 of 25 chunks is often missed. Send fewer, better chunks and put the best first.</li>
+        <li>Irrelevant chunks can distract the model into a wrong answer.</li>
+        <li>Every extra token costs money and adds delay.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>Window 8,000 tokens. Instructions 300, question 50, answer reserve 1,000, chunks 500 tokens each. How many chunks fit?</summary><div>8,000 − 300 − 50 − 1,000 = 6,650 tokens left for chunks. 6,650 ÷ 500 = 13.3, so 13 chunks. (Whether you <i>should</i> send 13 is another matter: think lost in the middle.)</div></details>
+  <details class="think"><summary>The right chunk was retrieved, yet the answer is still wrong. Name two possible reasons.</summary><div>It was buried among many irrelevant chunks (lost in the middle or distraction), or the prompt did not tell the model to stick to the context, so it answered from its own memory. Fixes: fewer, re-ranked chunks; a stricter grounding instruction; citations.</div></details>
+</div>
+</section>
+
+<!-- ============ FAILURES ============ -->
+<section class="band" id="failures">
+<div class="wrap">
+  <h2>When RAG goes wrong, and which knob to turn</h2>
+  <p class="lede">Most RAG bugs are retrieval bugs. Before blaming the LLM, check what was retrieved.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A dish comes out wrong. Before firing the <b>chef</b> (the LLM), check what the <b>pantry</b> delivered (retrieval) and how the ingredients were cut (chunking). A great chef cannot cook a good curry from the wrong ingredients. Debugging RAG is the same: look at the retrieved chunks first.</p></div>
+  <table class="rule stack">
+    <thead><tr><th>Symptom</th><th>Likely cause</th><th>Stage</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>“I don’t know”, though the answer is in the docs</td><td>Retrieval missed it: vocabulary mismatch, chunks too big, k too small</td><td>Search</td><td>Hybrid search, better chunking, larger k, re-ranking</td></tr>
+      <tr><td>Answer mixes up two policies</td><td>Chunks span several topics; no filtering</td><td>Chunking</td><td>Smaller, structure-based chunks; metadata filters</td></tr>
+      <tr><td>Retrieved chunk is a lonely “It cannot be carried over.”</td><td>Chunks too small; lost context</td><td>Chunking</td><td>Larger chunks, overlap, prefix section titles</td></tr>
+      <tr><td>Product codes and IDs never match</td><td>Pure semantic search</td><td>Search</td><td>Add keyword (BM25) search: hybrid</td></tr>
+      <tr><td>Answer is out of date</td><td>Stale index: changed documents not re-indexed</td><td>Indexing</td><td>Re-index on change; dates in metadata</td></tr>
+      <tr><td>Confident answer that is not in any document</td><td>Model ignores context; no grounding instruction</td><td>Prompt</td><td>“Answer only from context”, citations, low temperature</td></tr>
+      <tr><td>Nonsense results after upgrading the embedding model</td><td>Queries and documents embedded by different models</td><td>Embedding</td><td>Re-embed the whole collection</td></tr>
+      <tr><td>Right chunk retrieved but ignored</td><td>Buried among many chunks (lost in the middle)</td><td>Prompt</td><td>Fewer chunks, best ones first, re-ranking</td></tr>
+      <tr><td>Tables and PDF text come out scrambled</td><td>Poor parsing at load time</td><td>Loading</td><td>Better loaders/OCR; clean text before chunking</td></tr>
+    </tbody>
+  </table>
+
+  <div class="split" style="margin-top:20px">
+    <div>
+      <h3>How RAG is evaluated (the basics)</h3>
+      <ul>
+        <li><b>Retrieval quality</b>: did the right chunk appear in the top-k? (<b>recall@k / hit rate</b>) How many of the retrieved chunks were relevant? (<b>precision</b>)</li>
+        <li><b>Faithfulness (groundedness)</b>: is every claim in the answer supported by the retrieved context?</li>
+        <li><b>Answer relevance</b>: does the answer actually address the question?</li>
+      </ul>
+      <p>Evaluate retrieval and generation separately; that tells you which stage to fix.</p>
+    </div>
+    <div>
+      <h3>The tuning knobs</h3>
+      <div class="bars" style="gap:10px">
+        <div><b>Chunk size and overlap</b>: context vs precision</div>
+        <div><b>Chunking strategy</b>: fixed, recursive, structure, semantic</div>
+        <div><b>Embedding model</b>: quality, dimensions, language, cost</div>
+        <div><b>Search type</b>: keyword, semantic, hybrid weight</div>
+        <div><b>k and threshold</b>: recall vs noise</div>
+        <div><b>Index settings</b>: exact vs ANN, nprobe, speed vs recall</div>
+        <div><b>Prompt</b>: grounding, citations, order of chunks</div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ QUIZ ============ -->
+<section class="band alt" id="quiz">
+<div class="wrap">
+  <h2>Quiz: scenario questions</h2>
+  <p class="lede">Pick an answer to see whether it is right and why. Teaching? Ask the room first, then click <b>Show answer</b>.</p>
+  <div class="score" id="qScore"></div>
+  <div class="qfilter seg" id="qFilter" role="group" aria-label="Filter by topic"></div>
+  <div id="qList"></div>
+  <button class="btn" id="qReset">Clear my answers</button>
+</div>
+</section>
+
+<!-- ============ REVISION ============ -->
+<section class="band" id="revision">
+<div class="wrap">
+  <h2>Revision sheet</h2>
+  <div class="split">
+    <div>
+      <h3>Fifteen things to remember</h3>
+      <ol class="rev">
+        <li>RAG = retrieve relevant chunks, add them to the prompt, generate a grounded answer.</li>
+        <li>It fixes stale knowledge, missing private data and unsourced answers; it reduces (does not eliminate) hallucination.</li>
+        <li>RAG never changes model weights; fine-tuning does. RAG adds knowledge, fine-tuning adds behaviour.</li>
+        <li>Indexing (load → chunk → embed → store) runs ahead of time; query time (embed → search → retrieve → augment → generate) runs per question.</li>
+        <li>Chunking is a trade-off: small = precise but context-poor; large = context-rich but diluted.</li>
+        <li>Overlap keeps ideas whole across chunk borders, at the cost of duplicates.</li>
+        <li>Recursive splitting is the common default; structure-based follows headings; semantic cuts where meaning shifts.</li>
+        <li>An embedding is a fixed-length list of numbers capturing meaning; similar meaning → nearby vectors.</li>
+        <li>Always embed queries and documents with the same model; changing the model means re-embedding everything.</li>
+        <li>Cosine similarity compares direction only: 1 same, 0 unrelated, −1 opposite. Cosine distance = 1 − similarity (lower is better).</li>
+        <li>For normalised vectors, cosine and dot product are equal and Euclidean gives the same ranking.</li>
+        <li>Vector DBs do nearest-neighbour search; ANN indexes (HNSW, IVF) trade a little recall for big speed.</li>
+        <li>Pre-filter keeps k results; post-filter can return fewer than k.</li>
+        <li>Keyword search (BM25) wins on exact terms and codes; semantic wins on synonyms; hybrid combines both (often with RRF).</li>
+        <li>Context window limits how much you send; lost in the middle means fewer, better-ordered chunks beat more chunks.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Glossary</h3>
+      <input type="search" id="glQ" placeholder="Search terms, for example cosine" aria-label="Search glossary">
+      <div class="gl" id="gl" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+</section>
+</main>
+</div>

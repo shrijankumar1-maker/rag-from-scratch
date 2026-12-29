@@ -1,0 +1,279 @@
+<body>
+<div class="app">
+<nav class="toc" id="toc" aria-label="Chapters">
+  <span class="brand">RAG from scratch</span>
+  <a href="#why">Why RAG</a>
+  <a href="#pipeline">The pipeline</a>
+  <a href="#chunking">Chunking</a>
+  <a href="#embeddings">Embeddings</a>
+  <a href="#similarity">Cosine similarity</a>
+  <a href="#vectordb">Vector databases</a>
+  <a href="#search">Keyword vs semantic</a>
+  <a href="#better">Hybrid, re-rank, re-index</a>
+  <a href="#prompt">Prompt &amp; answer</a>
+  <a href="#failures">When RAG fails</a>
+  <a href="#quiz">Quiz</a>
+  <a href="#revision">Revision &amp; glossary</a>
+</nav>
+<main>
+
+<!-- ============ WHY RAG ============ -->
+<section class="band hero" id="why">
+<div class="wrap">
+  <h1>RAG from scratch</h1>
+  <p class="lede">Retrieval-Augmented Generation, step by step. Every animation has <b>Prev</b>, <b>Next</b> and <b>Play</b>; the <b>←</b> and <b>→</b> keys move whichever animation is on screen.</p>
+
+  <div class="stage panel" id="heroStage">
+    <div class="hq fade on" data-s="0">How many days of paid medical leave do Brightleaf employees get?</div>
+    <div class="hcols">
+      <div class="hcol">
+        <h3>Closed book: the LLM on its own</h3>
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <rect x="20" y="30" width="110" height="90" rx="14" fill="var(--sunk)" stroke="var(--ink)" stroke-width="2.5"/>
+          <path class="icon" d="M45 30v-12M75 30v-12M105 30v-12M45 120v12M75 120v12M105 120v12M20 55h-12M20 95h-12M130 55h12M130 95h12"/>
+          <text x="75" y="82" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ink)">LLM</text>
+          <g transform="translate(190 40)">
+            <rect x="0" y="0" width="90" height="70" rx="6" fill="var(--k5)" opacity=".85"/>
+            <rect x="8" y="0" width="6" height="70" fill="var(--ink)" opacity=".35"/>
+            <rect x="34" y="22" width="30" height="24" rx="4" fill="var(--panel)"/>
+            <path d="M40 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke="var(--panel)" stroke-width="4"/>
+          </g>
+          <text x="235" y="138" text-anchor="middle" font-size="13" fill="var(--mute)">company handbook: locked away</text>
+        </svg>
+        <div class="bub bad fade" data-s="1">“Most companies give around 10 sick days a year, so Brightleaf employees probably get 10 days.”</div>
+        <div class="verdict bad fade" data-s="1">Sounds confident, but it is a guess. The model has never seen Brightleaf’s handbook, so it fills the gap with something plausible: a hallucination.</div>
+      </div>
+      <div class="hcol">
+        <h3>Open book: the LLM with RAG</h3>
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <g class="fade" data-s="2">
+            <path d="M20 40q45-18 90 0v90q-45-18-90 0z" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/>
+            <path d="M110 40q45-18 90 0v90q-45-18-90 0z" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/>
+            <path d="M32 60h66M32 72h66M32 84h50M122 60h66M122 96h66M122 108h40" stroke="var(--line)" stroke-width="4"/>
+            <rect x="118" y="73" width="74" height="16" rx="3" fill="var(--k2)" opacity=".55"/>
+            <path d="M205 80h28" stroke="var(--acc)" stroke-width="3" marker-end="url(#ah)"/>
+          </g>
+          <rect x="240" y="40" width="70" height="80" rx="12" fill="var(--sunk)" stroke="var(--ink)" stroke-width="2.5"/>
+          <text x="275" y="86" text-anchor="middle" font-size="20" font-weight="800" fill="var(--ink)">LLM</text>
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>
+        </svg>
+        <div class="bub fade" data-s="2"><span class="small muted">Retrieved from Handbook › Medical leave</span><br>“Employees can take up to 12 days of paid medical leave per year.”</div>
+        <div class="bub good fade" data-s="3">“Brightleaf employees get up to <b>12 days</b> of paid medical leave per year. [Source: Handbook › Medical leave]”</div>
+        <div class="verdict good fade" data-s="3">Correct, up to date and it shows where the answer came from. The model did not learn anything new: we handed it the right page at the moment of the question.</div>
+      </div>
+    </div>
+    <div class="ctrl" id="heroCtrl"></div>
+  </div>
+  <p class="note">Brightleaf is a made-up company used as sample data throughout this page.</p>
+
+  <div class="split" style="margin-top:28px">
+    <div>
+      <h3>What an LLM already knows, and what it does not</h3>
+      <p>A large language model (LLM) learns from a huge pile of text up to a <b>knowledge cutoff</b> date. Everything it “knows” is squeezed into its weights. This is called <b>parametric memory</b>: knowledge stored inside the model’s parameters. That leaves four gaps:</p>
+      <ul>
+        <li><b>Stale knowledge.</b> Anything after the cutoff is missing.</li>
+        <li><b>No private data.</b> It never saw your company wiki, contracts or tickets.</li>
+        <li><b>Hallucination.</b> When it does not know, it can still produce a fluent, confident, wrong answer.</li>
+        <li><b>No sources.</b> You cannot check where an answer came from.</li>
+      </ul>
+      <h3>The RAG idea in one line</h3>
+      <p>Before answering, <b>retrieve</b> the most relevant pieces of your own documents, <b>augment</b> the prompt by pasting them in, then let the LLM <b>generate</b> an answer grounded in them. The documents act as <b>non-parametric memory</b>: knowledge kept outside the model that you can update any time.</p>
+      <div class="analogy"><b>Real-life analogy</b><p>An LLM alone sits a <b>closed-book exam</b>: it can only write what it remembers, and if it does not remember it may bluff. RAG makes it an <b>open-book exam</b>. The student (LLM) still does the reading and writing; the retriever is the index at the back of the textbook that points to the right page. Better still, the textbook can be swapped for this year’s edition without re-teaching the student.</p></div>
+    </div>
+    <div>
+      <h3>RAG or fine-tuning?</h3>
+      <p>Both “customise” an LLM, but they solve different problems.</p>
+      <table class="rule stack">
+        <thead><tr><th></th><th>RAG</th><th>Fine-tuning</th></tr></thead>
+        <tbody>
+          <tr><td>What it adds</td><td>Knowledge (facts, documents)</td><td>Behaviour (style, format, a skill)</td></tr>
+          <tr><td>Model weights</td><td>Unchanged</td><td>Changed by extra training</td></tr>
+          <tr><td>New information</td><td>Add a document: live in minutes</td><td>Retrain the model</td></tr>
+          <tr><td>Shows sources</td><td>Yes, it can cite the chunks</td><td>No</td></tr>
+          <tr><td>Best for</td><td>Changing facts, private documents</td><td>Tone, output format, domain jargon</td></tr>
+        </tbody>
+      </table>
+      <div class="tip"><b>Remember.</b> Fine-tuning changes <i>how</i> the model talks; RAG changes <i>what</i> it can talk about. They can be combined.</div>
+      <h3>Why not paste every document into the prompt?</h3>
+      <p>The prompt has a size limit (the <b>context window</b>). Bigger prompts cost more and are slower. Models also get worse at finding the one useful fact in a very long prompt. RAG sends only the few pieces that matter.</p>
+    </div>
+  </div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>A company’s leave policy changes every month. Should they fine-tune the LLM or use RAG?</summary><div>RAG. Updating means re-indexing the changed document, which takes minutes. Fine-tuning would mean retraining every month, and the model still could not cite which version of the policy it used.</div></details>
+  <details class="think"><summary>The model answered correctly about a document it was never trained on. Did RAG teach it something?</summary><div>No. RAG never changes the model’s weights. The relevant text was placed in the prompt at question time and the model read it, just as you would read a page handed to you. Remove the document and the model “forgets” it at once.</div></details>
+  <details class="think"><summary>Does RAG completely stop hallucinations?</summary><div>No, it reduces them. If retrieval brings back the wrong chunks, or the model ignores the context, it can still make things up. That is why good RAG prompts say “answer only from the context, otherwise say you don’t know”.</div></details>
+</div>
+</section>
+
+<!-- ============ PIPELINE ============ -->
+<section class="band alt" id="pipeline">
+<div class="wrap">
+  <h2>The whole RAG pipeline, animated</h2>
+  <p class="lede">Two phases. <b>Indexing</b> prepares your documents once, ahead of time. <b>Query time</b> runs for every question a user asks.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A restaurant kitchen. <b>Indexing is the morning prep</b>: vegetables are washed, chopped, labelled and stored in the fridge before the doors open. <b>Query time is cooking an order</b>: grab the right prepped ingredients (retrieve), put them together with the recipe (augment), cook and serve (generate). Nobody chops onions from scratch for every order; that is why indexing happens ahead of time.</p></div>
+  <div class="panel pipe">
+    <svg id="pipeSvg" viewBox="0 0 1000 560" role="img" aria-label="RAG pipeline diagram"></svg>
+    <div class="ctrl" id="pipeCtrl"></div>
+  </div>
+  <div class="panel detail" id="pipeDetail" style="margin-top:14px" aria-live="polite"></div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>Phase 1: indexing (offline, “ingestion”)</h3>
+      <ol>
+        <li><b>Load</b> documents (PDF, web pages, Word, databases) and extract clean text.</li>
+        <li><b>Chunk</b>: split the text into small pieces.</li>
+        <li><b>Embed</b> each chunk into a vector with an embedding model.</li>
+        <li><b>Store</b> vector + original text + metadata in a vector database.</li>
+      </ol>
+      <p>This runs once, and again only for documents that are added or changed.</p>
+    </div>
+    <div>
+      <h3>Phase 2: retrieval and generation (online)</h3>
+      <ol>
+        <li><b>Embed the question</b> with the <i>same</i> embedding model.</li>
+        <li><b>Search</b> the vector database for the closest chunk vectors.</li>
+        <li><b>Retrieve</b> the top-k chunks’ text.</li>
+        <li><b>Augment</b>: build a prompt = instructions + chunks + question.</li>
+        <li><b>Generate</b>: the LLM writes an answer grounded in those chunks.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="tip"><b>Two different models.</b> RAG uses an <b>embedding model</b> to turn text into vectors (for searching) and an <b>LLM</b> to write the answer. They are separate models, often from different providers.</div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>200 new PDFs arrive. Which steps must run, and does the LLM need retraining?</summary><div>Only the indexing steps, and only for the new PDFs: load, chunk, embed, store. No retraining of the LLM or the embedding model. The next question can already find the new content.</div></details>
+  <details class="think"><summary>Why must the question be embedded with the same model as the documents?</summary><div>Each embedding model builds its own “meaning map”. A vector from model A placed in model B’s map lands in a meaningless spot, even if both have the same number of dimensions. Comparing them gives garbage similarity scores.</div></details>
+</div>
+</section>
+
+<!-- ============ CHUNKING ============ -->
+<section class="band" id="chunking">
+<div class="wrap">
+  <h2>Chunking: cutting documents into searchable pieces</h2>
+  <p class="lede">Chunking decides what one search result can be. Get it wrong and nothing later in the pipeline can rescue the answer.</p>
+
+  <div class="split">
+    <div>
+      <h3>Why chunk at all?</h3>
+      <ul>
+        <li><b>Embedding models have an input limit</b> (often 512 tokens; some allow 8,000). Longer text gets cut off.</li>
+        <li><b>One vector per document is blurry.</b> A 40-page manual squeezed into one vector is an average of 50 topics, like a smoothie: you can no longer taste any single fruit. It matches everything weakly and nothing strongly.</li>
+        <li><b>The LLM’s context window is limited</b>, so we want to send small, precise pieces, not whole files.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>The chunk-size trade-off</h3>
+      <ul>
+        <li><b>Too small</b> (one sentence): loses context. “It cannot be carried over.” What is “it”?</li>
+        <li><b>Too large</b> (whole sections): diluted meaning, more irrelevant text in the prompt, fewer chunks fit.</li>
+        <li><b>Common starting point:</b> about 200 to 1,000 tokens with 10 to 20% overlap, then tune by testing.</li>
+      </ul>
+      <div class="tip"><b>Tokens vs characters.</b> Models count <b>tokens</b> (word pieces). In English one token is roughly 4 characters, or about ¾ of a word. The demo below counts characters to keep things visible.</div>
+    </div>
+  </div>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Turning a textbook into <b>revision flashcards</b>. One card holding a whole chapter is useless: you cannot find anything on it. One card saying only “Yes, always.” is useless too: always what? Good cards hold one complete idea. Overlap is like the overlapping edges of photos stitched into a panorama: nothing important disappears in the seam.</p></div>
+  <h3>Chunking playground</h3>
+  <p>The handbook below is split live. Each colour is one chunk; <b>striped text is overlap</b> (it belongs to two chunks). Small numbered tags mark where each chunk starts.</p>
+  <div class="panel">
+    <div class="seg" id="chStrat" role="group" aria-label="Chunking strategy"></div>
+    <div class="ctrl" id="chParams"></div>
+    <div class="stats" id="chStats"></div>
+    <div class="split">
+      <div><div class="doc" id="chDoc"></div></div>
+      <div>
+        <div id="chWhy"></div>
+        <div id="chSims"></div>
+        <h4>Chunks</h4>
+        <div class="clist" id="chList"></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>The six strategies at a glance</h3>
+  <table class="rule stack">
+    <thead><tr><th>Strategy</th><th>Cuts where…</th><th>Good</th><th>Watch out</th></tr></thead>
+    <tbody>
+      <tr><td>Fixed-size</td><td>Every N characters or tokens</td><td>Simple, predictable sizes</td><td>Cuts mid-word and mid-sentence; ignores meaning</td></tr>
+      <tr><td>Fixed-size + overlap</td><td>Every N, but each chunk repeats the end of the previous one</td><td>An idea cut at a border still appears whole in one chunk</td><td>Duplicate storage; near-duplicate search results</td></tr>
+      <tr><td>Sentence-based</td><td>After every N sentences</td><td>Never breaks a sentence</td><td>Uneven sizes; still blind to topic changes</td></tr>
+      <tr><td>Paragraph / line</td><td>At the author’s line breaks</td><td>Natural units of thought</td><td>Headings become tiny useless chunks; some paragraphs are huge</td></tr>
+      <tr><td>Recursive</td><td>Tries paragraph breaks, then lines, then sentences, then words, until each piece fits the size limit</td><td>Respects structure and caps the size. The most common default (for example LangChain’s RecursiveCharacterTextSplitter)</td><td>Still needs a size setting</td></tr>
+      <tr><td>Structure-based</td><td>At headings, HTML tags, Markdown sections, code functions</td><td>Chunks match the author’s organisation; the heading becomes metadata</td><td>Needs structured documents; sections can be very uneven</td></tr>
+      <tr><td>Semantic</td><td>Where meaning changes: neighbouring sentences are embedded and a cut is made where their similarity drops</td><td>Each chunk stays on one topic</td><td>Slower and costlier (embeds every sentence); a threshold to tune</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Metadata travels with each chunk.</b> Store the source file, section heading, page number, date and department next to the chunk. That enables filtering (“only HR documents”), citations (“Handbook, page 4”), and a simple trick: prefixing each chunk with its section title so a lonely sentence keeps its context.</div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>The search returns the chunk “Medical leave cannot be carried over.” and nothing else. The user had asked how many medical-leave days they get. What went wrong?</summary><div>Chunks are too small: the sentence with “12 days” sits in a different chunk. Fixes: bigger chunks, sentence groups, structure-based chunks per section, or overlap, so the facts that belong together travel together.</div></details>
+  <details class="think"><summary>Why does overlap help, if it only repeats text?</summary><div>Fixed-size cuts fall in random places. Without overlap, a sentence split across two chunks is half-present in each and fully present in neither, so neither chunk matches well. Overlap makes sure every short idea appears whole in at least one chunk.</div></details>
+  <details class="think"><summary>Your chunks are whole 30-page documents. What symptom will users notice?</summary><div>Vague retrieval: the same few huge documents come back for very different questions, the prompt fills up with irrelevant pages, costs rise, and the LLM often misses the one relevant line buried in the middle.</div></details>
+</div>
+</section>
+
+<!-- ============ EMBEDDINGS ============ -->
+<section class="band alt" id="embeddings">
+<div class="wrap">
+  <h2>Embeddings: turning meaning into numbers</h2>
+  <p class="lede">An embedding is a list of numbers that captures what a piece of text <i>means</i>. Texts with similar meaning get similar lists, so they sit close together in “meaning space”.</p>
+
+  <div class="panel">
+    <div class="emb" id="embStage">
+      <div class="fade" data-s="0"><b>1 · Text in</b><div class="hq" style="margin:6px 0 0">I feel unwell, can I take a day off?</div></div>
+      <div class="fade" data-s="1"><b>2 · Split into tokens</b> <span class="muted small">(word pieces; note how “unwell” becomes two)</span><div class="tokens" id="embTok" style="margin-top:6px"></div></div>
+      <div class="fade" data-s="2"><b>3 · Through the embedding model</b> <span class="muted small">(a neural network trained so similar meanings land close together)</span>
+        <svg viewBox="0 0 600 90" style="width:100%;max-width:600px;height:auto;display:block" aria-hidden="true" id="embNet"></svg></div>
+      <div class="fade" data-s="3"><b>4 · Out comes a fixed-length vector</b> <span class="muted small">(first 12 of 384 numbers shown)</span><div class="cells" id="embCells" style="margin-top:6px"></div></div>
+      <div class="fade" data-s="4"><b>5 · That vector is a point in meaning space</b>. It lands right beside “Employees can take up to 12 days of paid medical leave”, even though they share almost no words. This is what makes <i>semantic</i> search possible.</div>
+    </div>
+    <div class="ctrl" id="embCtrl"></div>
+  </div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>What you must know about embeddings</h3>
+      <ul>
+        <li><b>Fixed length.</b> A 3-word query and a 300-word chunk both become, say, 384 numbers. Length of text does not change the number of dimensions.</li>
+        <li><b>Typical sizes:</b> 384 (all-MiniLM-L6-v2), 768 (BERT-base style models), 1,536 (OpenAI text-embedding-3-small), 3,072 (text-embedding-3-large). More dimensions can hold finer detail but cost more storage and compute.</li>
+        <li><b>Dimensions have no human names.</b> Real dimensions are not “health” or “money”; meaning is spread across all of them. (Our toy model below labels them only for teaching.)</li>
+        <li><b>Context matters.</b> “bank loan” and “river bank” get different vectors because the surrounding words change the meaning.</li>
+        <li><b>Same model, always.</b> Documents and questions must be embedded by the same model. Change the model and you must re-embed every chunk.</li>
+        <li><b>Input limit.</b> Text beyond the model’s maximum tokens is cut off, which is another reason to chunk.</li>
+        <li><b>Multilingual models</b> place “dog” and “perro” close together, so a Spanish question can find an English document.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Dense vs sparse vectors</h3>
+      <table class="rule stack">
+        <thead><tr><th></th><th>Dense (embeddings)</th><th>Sparse (keywords)</th></tr></thead>
+        <tbody>
+          <tr><td>Length</td><td>Hundreds to a few thousand</td><td>One slot per vocabulary word (tens of thousands)</td></tr>
+          <tr><td>Values</td><td>Almost all non-zero</td><td>Almost all zero</td></tr>
+          <tr><td>Captures</td><td>Meaning, synonyms, paraphrase</td><td>Exact words present</td></tr>
+          <tr><td>Made by</td><td>A trained neural network</td><td>Counting words (TF-IDF, BM25)</td></tr>
+        </tbody>
+      </table>
+      <h3>Peek inside a toy embedding model</h3>
+      <p class="small muted">Our tiny hand-made model has 10 named directions. Type a sentence and see which way it points.</p>
+      <input type="text" id="toyIn" value="My laptop crashed and I lost my password" aria-label="Sentence to embed">
+      <div class="seg" id="toyPresets" style="margin:8px 0"></div>
+      <div class="bars" id="toyBars"></div>
+    </div>
+  </div>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A <b>supermarket</b>. Products with similar uses sit near each other: pasta beside pasta sauce, shampoo far from bananas. An embedding is like a product’s aisle-and-shelf address in a gigantic “meaning supermarket” with hundreds of aisles. To find things like your question, walk to its address and look at the neighbouring shelves. The store’s layout is decided by one manager (the embedding model); use another store’s address and you end up in the wrong aisle.</p></div>
+  <h3>A map of meaning</h3>
+  <p>Real embeddings have hundreds of dimensions, so we squash them to 2D to look at them (tools such as PCA, t-SNE and UMAP do this). Pick a query, or click anywhere on the map, to see its three nearest neighbours.</p>
+  <div class="panel map">
+    <div class="seg" id="mapQ" role="group" aria-label="Query sentence"></div>
+    <svg id="mapSvg" viewBox="0 0 900 470" role="img" aria-label="Two-dimensional meaning map"></svg>
+    <p id="mapNote" class="note" aria-live="polite"></p>
+  </div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>You embedded your documents with model A. A colleague embeds the questions with model B, which has the same 768 dimensions. Will search work?</summary><div>No. Equal size does not mean equal meaning space. Each model arranges meaning its own way, so the scores become noise. Always use the same model for both, or re-embed all documents with the new model.</div></details>
+  <details class="think"><summary>Why can semantic search match “I feel unwell” to “medical leave”, while a keyword search cannot?</summary><div>The embedding model learned from huge amounts of text that “unwell”, “sick” and “medical” appear in similar situations, so it places them in similar directions. Keyword search only checks whether the exact same words appear, and these sentences share none.</div></details>
+</div>
+</section>

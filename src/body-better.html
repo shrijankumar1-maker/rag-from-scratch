@@ -1,0 +1,83 @@
+
+<!-- ============ BETTER RETRIEVAL ============ -->
+<section class="band alt" id="better">
+<div class="wrap">
+  <h2>Better retrieval: hybrid search, re-ranking and re-indexing</h2>
+  <p class="lede">Three upgrades used in almost every production RAG system. Hybrid search finds more of the right chunks, re-ranking puts the best ones first, and re-indexing keeps the whole index truthful.</p>
+
+  <!-- Hybrid / RRF -->
+  <h3>1. Hybrid search, step by step (Reciprocal Rank Fusion)</h3>
+  <p>Keyword and semantic search each return a ranked list. RRF merges them using <b>positions in the list</b>, not raw scores. Every list gives each chunk <b>1 ÷ (60 + its rank)</b> points, and the points are added up. Being near the top of <i>both</i> lists beats being first in only one.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A <b>talent show with two judges</b>. One marks out of 10, the other out of 100, so adding their marks makes no sense. Instead, use their <i>placings</i>. A singer both judges placed 2nd is a safer winner than one that a single judge loved and the other did not even shortlist.</p></div>
+  <div class="panel">
+    <div class="seg" id="rrfQ" role="group" aria-label="Example question"></div>
+    <div class="rrf" id="rrfStage"></div>
+    <p id="rrfNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="rrfCtrl"></div>
+  </div>
+  <div class="cols2" style="margin-top:12px">
+    <div><b>Why ranks and not scores?</b> BM25 scores can be 3.8 or 25; cosine scores sit around 0–1. Adding them directly lets BM25 dominate. Ranks are on the same scale for every method, so no rescaling is needed.</div>
+    <div><b>Why the 60?</b> It is a damping constant from the original RRF paper. It keeps rank 1 from completely overpowering ranks 2 and 3, so agreement between lists matters more than one list’s favourite.</div>
+    <div><b>Alternative:</b> rescale both score lists to 0–1 and blend with a weight (0.5 keyword + 0.5 semantic), as the slider in the previous chapter does. It needs tuning, but it can favour one method on purpose.</div>
+  </div>
+
+  <!-- Re-ranking -->
+  <h3 style="margin-top:2em">2. Re-ranking: a fast first pass, then a careful second look</h3>
+  <div class="split">
+    <div>
+      <p>The search we have seen so far uses a <b>bi-encoder</b>: the question and each chunk are embedded <i>separately</i> and compared afterwards. The chunk vectors are computed once at indexing time, so searching millions of them is fast. But each chunk was embedded without ever seeing the question, so fine details get lost.</p>
+      <p>A <b>re-ranker</b> is usually a <b>cross-encoder</b>: it reads the question <i>and</i> one chunk <i>together</i> and outputs one relevance score. It can notice that “sick days” plus “carry over” points to a specific rule. It is far more accurate, but it must run once per (question, chunk) pair at question time.</p>
+    </div>
+    <div class="panel"><svg id="encSvg" viewBox="0 0 520 300" role="img" aria-label="Bi-encoder versus cross-encoder"></svg></div>
+  </div>
+  <div class="analogy"><b>Real-life analogy</b><p><b>Hiring.</b> 1,000 applications arrive. A quick CV keyword screen (the fast retriever) shortlists 20. Those 20 get a proper interview (the re-ranker), where the interviewer considers each candidate <i>against this specific job</i>. Three get offers (the final top-k). Interviewing all 1,000 would be more accurate, but impossibly slow.</p></div>
+  <div class="panel" style="margin-top:14px">
+    <div class="hq" style="margin:0 0 12px">Can I carry over my sick days?</div>
+    <div class="rr" id="rrStage"></div>
+    <p id="rrNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="rrCtrl"></div>
+    <p class="note">Stage-1 scores come from the toy model on this page; the cross-encoder scores are illustrative.</p>
+  </div>
+  <div class="cols2" style="margin-top:12px">
+    <div><b>Why not use the cross-encoder on everything?</b> It cannot precompute anything. One million chunks would mean one million model runs per question. So the fast retriever narrows things down to 20–100 candidates, and the re-ranker orders just those.</div>
+    <div><b>What you gain:</b> higher precision, so you can send fewer chunks (smaller k) to the LLM, with the best one first. That also fights “lost in the middle”.</div>
+    <div><b>What it costs:</b> extra delay per question (tens to hundreds of milliseconds) and another model to run. Examples: Cohere Rerank, BGE reranker, MS MARCO cross-encoders, or an LLM asked to rank.</div>
+  </div>
+
+  <!-- Re-indexing -->
+  <h3 style="margin-top:2em">3. Re-indexing: keeping the index in sync with the documents</h3>
+  <p>The vector index is a <b>copy</b> of your documents at the moment you indexed them. When a document changes and the index does not, the bot keeps answering from the old version, confidently and with a citation.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A <b>maps app</b>. When a shop moves, the map must be updated, or it keeps sending people, confidently, to the old address. You update the one shop that moved (incremental), not the whole world map. But if the app switches to a completely new map style and coordinate system (a new embedding model), every location has to be redrawn (full re-index).</p></div>
+  <div class="panel">
+    <div class="reidx" id="riStage"></div>
+    <p id="riNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="riCtrl"></div>
+  </div>
+  <div class="split" style="margin-top:16px">
+    <div>
+      <h3>Incremental vs full re-indexing</h3>
+      <table class="rule stack">
+        <thead><tr><th>Type</th><th>When</th><th>What runs</th></tr></thead>
+        <tbody>
+          <tr><td>Incremental</td><td>A few documents added, edited or deleted</td><td>Only those documents: delete their old chunks, re-chunk, re-embed, upsert</td></tr>
+          <tr><td>Full</td><td>You change the embedding model, the chunking strategy or chunk size</td><td>Everything is re-chunked and re-embedded into a fresh index</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Practical rules</h3>
+      <ul>
+        <li><b>Detect changes</b> with a fingerprint (content hash) or last-modified date; skip unchanged files.</li>
+        <li><b>Store a document id on every chunk</b>, so all chunks of one file can be found and deleted together.</li>
+        <li><b>Deleted documents must be deleted from the index too</b>, or the bot keeps quoting a withdrawn policy.</li>
+        <li><b>Full rebuilds without downtime</b>: build the new index next to the old one, then switch traffic over (a “blue-green” swap).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>A chunk is 1st in the keyword list but missing from the semantic list. Another is 2nd in both. With RRF, which wins?</summary><div>The one that is 2nd in both: 1/62 + 1/62 ≈ 0.0323, versus 1/61 ≈ 0.0164 for the one that appears only once. Agreement between methods is rewarded.</div></details>
+  <details class="think"><summary>Why is a cross-encoder more accurate than a bi-encoder, and why don’t we use it for the first search?</summary><div>It reads the question and chunk together, so it can weigh how each word in one relates to the other. But that means nothing can be computed in advance: it has to run on every candidate for every question. That is affordable for 50 candidates, not for 5 million.</div></details>
+  <details class="think"><summary>You switch to a better embedding model. Can you re-embed only new documents?</summary><div>No. Old and new vectors would live in different meaning spaces and could not be compared. Changing the embedding model (or the chunking) requires a full re-index of every document.</div></details>
+</div>
+</section>

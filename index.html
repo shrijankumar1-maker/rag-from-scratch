@@ -1,0 +1,2108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG from scratch</title>
+<meta name="claude:search" content="An interactive visual guide to Retrieval-Augmented Generation (RAG) for exam preparation. Step through animations of the full RAG pipeline, try chunking strategies, drag vectors to see cosine similarity, compare keyword, semantic and hybrid search, and answer scenario quiz questions with explanations. Includes a revision sheet and glossary; works like an illustrated textbook chapter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--sunk:light-dark(#f3f1ed,#1b1917);
+  --ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5b5650,#a89f95);--line:light-dark(#cfc9c0,#3b3631);
+  --acc:light-dark(#c8371e,#ff6b4e);--blue:light-dark(#2457c5,#7ea4ff);--ok:light-dark(#1d7a4a,#62cf93);
+  --k0:light-dark(#c8371e,#ff6b4e);--k1:light-dark(#2457c5,#7ea4ff);--k2:light-dark(#b97a00,#f2b53a);
+  --k3:light-dark(#13867a,#4fd1bf);--k4:light-dark(#8b4fa3,#cc8fe6);--k5:light-dark(#5c6b7a,#9fb0c2);
+  --r:14px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,h4{line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(38px,6vw,64px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(30px,4vw,46px);font-weight:800;letter-spacing:-.01em}
+h3{font-size:22px;font-weight:700;margin-top:1.4em}
+h4{font-size:18px;margin-top:1em}
+p,li{max-width:72ch}
+a{color:var(--acc)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+pre,.scroll{overflow-x:auto}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+
+/* layout */
+.app{display:grid;grid-template-columns:minmax(0,1fr)}
+.toc{display:flex;gap:4px;overflow-x:auto;padding:10px 16px;background:light-dark(#141210,#0d0c0b);color:#ece8e2}
+.toc a{flex:none;color:inherit;text-decoration:none;padding:8px 12px;border-radius:999px;font-size:15px;opacity:.75}
+.toc a.on,.toc a:hover{opacity:1;background:rgba(236,232,226,.16)}
+.toc .brand{display:none}
+@media(min-width:1000px){
+  .app{grid-template-columns:236px minmax(0,1fr)}
+  .toc{flex-direction:column;position:sticky;top:0;height:100vh;padding:28px 14px;gap:2px}
+  .toc .brand{display:block;font-weight:800;font-size:22px;padding:0 12px 18px;line-height:1.1}
+  .toc a{border-radius:8px}
+}
+.band{padding:clamp(36px,5vw,72px) max(4vw,16px);border-top:1px solid var(--line)}
+.band.alt{background:var(--panel)}
+.wrap{max-width:1160px;margin:0 auto}
+.lede{font-size:20px;color:var(--mute);max-width:62ch}
+.kicker{color:var(--acc);font-weight:700;margin-bottom:6px}
+.split{display:grid;gap:clamp(20px,3vw,40px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:1180px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cols2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+
+/* surfaces */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(14px,2vw,24px)}
+.band.alt .panel{background:var(--sunk)}
+.tip{background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:10px;padding:12px 16px;margin:16px 0;max-width:76ch}
+.tip b:first-child{color:var(--acc)}
+.analogy{background:color-mix(in srgb,var(--k3) 11%,transparent);border-radius:12px;padding:14px 18px 14px 58px;margin:18px 0;max-width:80ch;position:relative}
+.analogy::before{content:"";position:absolute;left:18px;top:16px;width:24px;height:24px;border-radius:50%;border:3px solid var(--k3);box-shadow:inset 0 -9px 0 -5px var(--k3)}
+.analogy>b:first-child{display:block;color:var(--k3);margin-bottom:2px}
+.analogy p{margin:0}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+
+/* controls */
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.btn,.seg button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.btn:hover,.seg button:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.count{font-weight:700;font-variant-numeric:tabular-nums;margin-left:4px}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dots button{width:14px;height:14px;padding:0;border-radius:50%;border:2px solid var(--mute);background:transparent}
+.dots button[aria-current=true]{background:var(--acc);border-color:var(--acc)}
+label.rng{display:grid;gap:2px;font-size:15px;min-width:180px;flex:1}
+label.rng span b{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+input[type=text],input[type=search],select{font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);width:100%}
+
+/* think-first cards */
+details.think{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:10px 0;max-width:80ch}
+.band.alt details.think{background:var(--sunk)}
+details.think summary{cursor:pointer;padding:14px 16px;font-weight:600;list-style:none;display:flex;gap:10px}
+details.think summary::before{content:"Think first";flex:none;color:var(--acc);font-weight:700;font-size:14px;padding-top:2px}
+details.think[open] summary::before{content:"Answer"}
+details.think div{padding:0 16px 14px}
+
+/* tables */
+table.rule{border-collapse:collapse;width:100%;font-size:16px}
+table.rule th,table.rule td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+table.rule th{font-size:14px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+table.rule td:first-child{font-weight:600}
+
+/* hero */
+.hero h1{margin-bottom:.2em}
+.stage{position:relative}
+.hq{font-size:clamp(18px,2.2vw,22px);font-weight:700;background:var(--ink);color:var(--bg);padding:14px 18px;border-radius:16px 16px 16px 4px;max-width:640px;margin:8px 0 18px}
+.hcols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.hcol{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:grid;gap:12px;align-content:start}
+.hcol h3{margin:0;font-size:20px}
+.hcol svg{width:100%;height:auto;max-height:170px}
+.bub{padding:12px 14px;border-radius:12px;background:var(--sunk);border:1px solid var(--line)}
+.bub.bad{border-color:var(--acc)}
+.bub.good{border-color:var(--ok)}
+.verdict{font-size:15px;font-weight:600}
+.verdict.bad{color:var(--acc)}.verdict.good{color:var(--ok)}
+.fade{transition:opacity .45s,transform .45s}
+.fade:not(.on){opacity:.08;transform:translateY(6px)}
+
+/* pipeline */
+.pipe svg{width:100%;height:auto;display:block}
+.node rect{fill:var(--panel);stroke:var(--line);stroke-width:2;transition:stroke .3s,fill .3s}
+.node text{fill:var(--ink);font-size:16px;font-weight:700}
+.node .sub{font-size:12.5px;font-weight:400;fill:var(--mute)}
+.node.on rect{stroke:var(--acc);stroke-width:3;fill:color-mix(in srgb,var(--acc) 9%,var(--panel))}
+.node.done rect{stroke:var(--ink)}
+.wire{stroke:var(--line);stroke-width:2.5;fill:none}
+.wire.on{stroke:var(--acc)}
+.lane{fill:var(--mute);font-size:14px;font-weight:600}
+.lanebg{fill:var(--sunk)}
+.icon{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.detail{min-height:220px}
+.detail h3{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 10px;border-radius:8px;font-size:14px;border:1px solid var(--line);background:var(--sunk)}
+.vec{font-family:var(--mono);font-size:13px;word-break:break-all;background:var(--sunk);padding:8px 10px;border-radius:8px}
+.kc{--c:var(--k0);background:color-mix(in srgb,var(--c) 18%,transparent);border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+
+/* chunking */
+.doc{white-space:pre-wrap;font-size:15px;line-height:1.85;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-height:520px;overflow:auto}
+.doc mark{color:inherit;background:color-mix(in srgb,var(--c) 20%,transparent);border-bottom:2px solid var(--c);padding:1px 0}
+.doc mark.ov{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 35%,transparent) 0 6px,color-mix(in srgb,var(--c2) 35%,transparent) 6px 12px);border-bottom:2px dashed var(--ink)}
+.doc sup{font-size:11px;font-weight:800;color:#fff;background:var(--c);border-radius:4px;padding:0 4px;margin-right:2px;vertical-align:2px}
+.doc .gap{opacity:.45}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}
+.stats div{font-size:14px;color:var(--mute)}
+.stats b{display:block;font-size:26px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
+.stats .warn b{color:var(--acc)}
+.clist{display:grid;gap:8px;max-height:420px;overflow:auto;padding-right:4px}
+.citem{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:8px;padding:8px 12px;font-size:14.5px;background:var(--panel)}
+.citem small{display:block;color:var(--mute);font-weight:600}
+.sims{display:flex;align-items:flex-end;gap:3px;height:110px;border-bottom:1px solid var(--line);position:relative;margin-top:8px}
+.sims i{flex:1;background:var(--k3);border-radius:3px 3px 0 0;min-height:2px}
+.sims i.cut{background:var(--acc)}
+.sims .th{position:absolute;left:0;right:0;border-top:2px dashed var(--ink)}
+.why{display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:10px}
+.why div{font-size:15px}
+.why b{display:block;font-size:13px;color:var(--mute)}
+
+/* embeddings */
+.emb{display:grid;gap:14px}
+.tokens{display:flex;flex-wrap:wrap;gap:4px}
+.tok{font-family:var(--mono);font-size:14px;padding:4px 8px;border-radius:6px;background:color-mix(in srgb,var(--k1) 15%,transparent);border:1px solid color-mix(in srgb,var(--k1) 45%,transparent)}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.cells span{font-family:var(--mono);font-size:12px;padding:6px 5px;border-radius:5px;min-width:52px;text-align:center;color:#fff}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;border-radius:4px;background:var(--k1);transition:width .35s}
+.bar em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;color:var(--mute)}
+.map svg,.cos svg,.ivf svg,.hnsw svg{width:100%;height:auto;display:block;touch-action:none}
+.pt text{font-size:13px;fill:var(--ink)}
+.ql{font-size:15px;font-weight:800;fill:var(--acc)}
+
+/* cosine */
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.read div{background:var(--sunk);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-size:28px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.15}
+.read .big b{color:var(--acc);font-size:36px}
+.read .sm b{font-size:20px}
+.gauge{position:relative;height:40px;margin:22px 4px 8px;border-radius:8px;background:linear-gradient(90deg,var(--k1),var(--line) 50%,var(--acc))}
+.gauge i{position:absolute;top:-8px;width:4px;height:56px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .15s}
+.gauge span{position:absolute;top:44px;font-size:13px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}.gauge span:first-of-type{transform:none}.gauge span:last-of-type{transform:translateX(-100%)}
+
+/* search */
+.res{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.res h4{margin:0 0 8px}
+.hit{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14.5px;background:var(--panel);opacity:.5}
+.hit.top{opacity:1;border-color:var(--ink)}
+.hit .sc{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;align-items:center;margin-top:6px}
+.hit .sc i{display:block;height:8px;border-radius:4px;background:var(--c,var(--k1))}
+.hit .sc em{font-style:normal;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.hit mark{background:color-mix(in srgb,var(--k2) 40%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.hit small{color:var(--mute);font-weight:600}
+.hit.gold{box-shadow:inset 0 0 0 2px var(--ok)}
+
+/* prompt */
+.prompt{font-family:var(--mono);font-size:14px;line-height:1.6;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:14px 16px;white-space:pre-wrap}
+.slot{display:block;border-radius:8px;padding:6px 8px;margin:4px 0;transition:background .4s,opacity .4s}
+.slot.sys{background:color-mix(in srgb,var(--k5) 18%,transparent)}
+.slot.ctx{background:color-mix(in srgb,var(--k1) 16%,transparent)}
+.slot.qq{background:color-mix(in srgb,var(--k2) 20%,transparent)}
+.slot.ans{background:color-mix(in srgb,var(--ok) 16%,transparent);font-family:"Schibsted Grotesk",system-ui,sans-serif;font-size:16px}
+.slot.off{opacity:.15}
+.budget{position:relative;display:flex;height:40px;border-radius:8px;overflow:hidden;border:2px solid var(--ink);margin-top:10px}
+.budget i{display:flex;align-items:center;justify-content:center;font-size:12px;font-style:normal;color:#fff;overflow:hidden;white-space:nowrap;transition:width .3s}
+.lim{position:absolute;top:0;bottom:0;width:4px;background:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+
+/* quiz */
+.qfilter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.score{display:flex;gap:24px;align-items:baseline;flex-wrap:wrap;margin:6px 0 16px}
+.score b{font-size:34px;font-variant-numeric:tabular-nums}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:12px}
+.q h4{margin:0 0 10px;font-size:18px;line-height:1.35}
+.q h4 small{display:block;color:var(--acc);font-size:13px;margin-bottom:4px}
+.opts{display:grid;gap:6px}
+.opts button{text-align:left;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);font-size:16px}
+.opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,transparent);font-weight:600}
+.opts button.wrong{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.q .x{margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--sunk);font-size:15.5px}
+.q .x[hidden]{display:none}
+.q .rev{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:14px;margin-top:6px;min-height:32px;padding:0}
+
+/* glossary & revision */
+.gl{display:grid;gap:0 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.gl div{padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.gl b{display:block;font-size:17px}
+ol.rev{padding-left:1.3em}
+ol.rev li{margin:6px 0}
+ol.rev li::marker{color:var(--acc);font-weight:800}
+
+/* better retrieval */
+.rrf{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:12px}
+.rrf h4{margin:0 0 8px}
+.rrow{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:14px;background:var(--panel);transition:opacity .4s}
+.rrow b{color:var(--mute);margin-right:4px}
+.rrow .pts{display:block;font-family:var(--mono);font-size:12.5px;color:var(--blue);margin-top:3px}
+.rrow.top{border-color:var(--ink)}
+.rrow.gold{box-shadow:inset 0 0 0 2px var(--ok)}
+.rrow.wait{opacity:.25}
+.rr .rh,.rr .rw{display:grid;grid-template-columns:minmax(0,1fr) 66px 80px;gap:8px;align-items:center}
+.rr .rh{font-size:13px;color:var(--mute);font-weight:600;padding:0 10px 6px}
+.rr .rw{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;background:var(--panel);font-size:14.5px;transition:opacity .4s,border-color .4s}
+.rr .rw em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.rr .rw .cs{color:var(--acc);transition:opacity .4s}
+.rr .rw.drop{opacity:.35}
+.rr .rw.keep{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.rr .rw small{display:block;color:var(--mute);font-weight:600}
+.reidx{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.ri{background:var(--sunk);border-radius:10px;padding:12px}
+.ri h4{margin:0 0 6px}
+.rirow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:7px;background:var(--panel);margin-top:6px;font-size:14px;border:1px solid var(--line);transition:opacity .4s}
+.rirow.del{text-decoration:line-through;opacity:.4}
+.rirow.new{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.rirow.chg{border-color:var(--acc)}
+.tag{flex:none;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;background:var(--line);white-space:nowrap}
+.tag.bad{background:var(--acc);color:#fff}.tag.ok{background:var(--ok);color:#fff}
+.ping{animation:ping .5s ease-out backwards}
+@keyframes ping{from{r:9;opacity:.2}}
+
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+<nav class="toc" id="toc" aria-label="Chapters">
+  <span class="brand">RAG from scratch</span>
+  <a href="#why">Why RAG</a>
+  <a href="#pipeline">The pipeline</a>
+  <a href="#chunking">Chunking</a>
+  <a href="#embeddings">Embeddings</a>
+  <a href="#similarity">Cosine similarity</a>
+  <a href="#vectordb">Vector databases</a>
+  <a href="#search">Keyword vs semantic</a>
+  <a href="#better">Hybrid, re-rank, re-index</a>
+  <a href="#prompt">Prompt &amp; answer</a>
+  <a href="#failures">When RAG fails</a>
+  <a href="#quiz">Quiz</a>
+  <a href="#revision">Revision &amp; glossary</a>
+</nav>
+<main>
+
+<!-- ============ WHY RAG ============ -->
+<section class="band hero" id="why">
+<div class="wrap">
+  <h1>RAG from scratch</h1>
+  <p class="lede">Retrieval-Augmented Generation, step by step. Every animation has <b>Prev</b>, <b>Next</b> and <b>Play</b>; the <b>←</b> and <b>→</b> keys move whichever animation is on screen.</p>
+
+  <div class="stage panel" id="heroStage">
+    <div class="hq fade on" data-s="0">How many days of paid medical leave do Brightleaf employees get?</div>
+    <div class="hcols">
+      <div class="hcol">
+        <h3>Closed book: the LLM on its own</h3>
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <rect x="20" y="30" width="110" height="90" rx="14" fill="var(--sunk)" stroke="var(--ink)" stroke-width="2.5"/>
+          <path class="icon" d="M45 30v-12M75 30v-12M105 30v-12M45 120v12M75 120v12M105 120v12M20 55h-12M20 95h-12M130 55h12M130 95h12"/>
+          <text x="75" y="82" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ink)">LLM</text>
+          <g transform="translate(190 40)">
+            <rect x="0" y="0" width="90" height="70" rx="6" fill="var(--k5)" opacity=".85"/>
+            <rect x="8" y="0" width="6" height="70" fill="var(--ink)" opacity=".35"/>
+            <rect x="34" y="22" width="30" height="24" rx="4" fill="var(--panel)"/>
+            <path d="M40 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke="var(--panel)" stroke-width="4"/>
+          </g>
+          <text x="235" y="138" text-anchor="middle" font-size="13" fill="var(--mute)">company handbook: locked away</text>
+        </svg>
+        <div class="bub bad fade" data-s="1">“Most companies give around 10 sick days a year, so Brightleaf employees probably get 10 days.”</div>
+        <div class="verdict bad fade" data-s="1">Sounds confident, but it is a guess. The model has never seen Brightleaf’s handbook, so it fills the gap with something plausible: a hallucination.</div>
+      </div>
+      <div class="hcol">
+        <h3>Open book: the LLM with RAG</h3>
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <g class="fade" data-s="2">
+            <path d="M20 40q45-18 90 0v90q-45-18-90 0z" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/>
+            <path d="M110 40q45-18 90 0v90q-45-18-90 0z" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/>
+            <path d="M32 60h66M32 72h66M32 84h50M122 60h66M122 96h66M122 108h40" stroke="var(--line)" stroke-width="4"/>
+            <rect x="118" y="73" width="74" height="16" rx="3" fill="var(--k2)" opacity=".55"/>
+            <path d="M205 80h28" stroke="var(--acc)" stroke-width="3" marker-end="url(#ah)"/>
+          </g>
+          <rect x="240" y="40" width="70" height="80" rx="12" fill="var(--sunk)" stroke="var(--ink)" stroke-width="2.5"/>
+          <text x="275" y="86" text-anchor="middle" font-size="20" font-weight="800" fill="var(--ink)">LLM</text>
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>
+        </svg>
+        <div class="bub fade" data-s="2"><span class="small muted">Retrieved from Handbook › Medical leave</span><br>“Employees can take up to 12 days of paid medical leave per year.”</div>
+        <div class="bub good fade" data-s="3">“Brightleaf employees get up to <b>12 days</b> of paid medical leave per year. [Source: Handbook › Medical leave]”</div>
+        <div class="verdict good fade" data-s="3">Correct, up to date and it shows where the answer came from. The model did not learn anything new: we handed it the right page at the moment of the question.</div>
+      </div>
+    </div>
+    <div class="ctrl" id="heroCtrl"></div>
+  </div>
+  <p class="note">Brightleaf is a made-up company used as sample data throughout this page.</p>
+
+  <div class="split" style="margin-top:28px">
+    <div>
+      <h3>What an LLM already knows, and what it does not</h3>
+      <p>A large language model (LLM) learns from a huge pile of text up to a <b>knowledge cutoff</b> date. Everything it “knows” is squeezed into its weights. This is called <b>parametric memory</b>: knowledge stored inside the model’s parameters. That leaves four gaps:</p>
+      <ul>
+        <li><b>Stale knowledge.</b> Anything after the cutoff is missing.</li>
+        <li><b>No private data.</b> It never saw your company wiki, contracts or tickets.</li>
+        <li><b>Hallucination.</b> When it does not know, it can still produce a fluent, confident, wrong answer.</li>
+        <li><b>No sources.</b> You cannot check where an answer came from.</li>
+      </ul>
+      <h3>The RAG idea in one line</h3>
+      <p>Before answering, <b>retrieve</b> the most relevant pieces of your own documents, <b>augment</b> the prompt by pasting them in, then let the LLM <b>generate</b> an answer grounded in them. The documents act as <b>non-parametric memory</b>: knowledge kept outside the model that you can update any time.</p>
+      <div class="analogy"><b>Real-life analogy</b><p>An LLM alone sits a <b>closed-book exam</b>: it can only write what it remembers, and if it does not remember it may bluff. RAG makes it an <b>open-book exam</b>. The student (LLM) still does the reading and writing; the retriever is the index at the back of the textbook that points to the right page. Better still, the textbook can be swapped for this year’s edition without re-teaching the student.</p></div>
+    </div>
+    <div>
+      <h3>RAG or fine-tuning?</h3>
+      <p>Both “customise” an LLM, but they solve different problems.</p>
+      <table class="rule stack">
+        <thead><tr><th></th><th>RAG</th><th>Fine-tuning</th></tr></thead>
+        <tbody>
+          <tr><td>What it adds</td><td>Knowledge (facts, documents)</td><td>Behaviour (style, format, a skill)</td></tr>
+          <tr><td>Model weights</td><td>Unchanged</td><td>Changed by extra training</td></tr>
+          <tr><td>New information</td><td>Add a document: live in minutes</td><td>Retrain the model</td></tr>
+          <tr><td>Shows sources</td><td>Yes, it can cite the chunks</td><td>No</td></tr>
+          <tr><td>Best for</td><td>Changing facts, private documents</td><td>Tone, output format, domain jargon</td></tr>
+        </tbody>
+      </table>
+      <div class="tip"><b>Remember.</b> Fine-tuning changes <i>how</i> the model talks; RAG changes <i>what</i> it can talk about. They can be combined.</div>
+      <h3>Why not paste every document into the prompt?</h3>
+      <p>The prompt has a size limit (the <b>context window</b>). Bigger prompts cost more and are slower. Models also get worse at finding the one useful fact in a very long prompt. RAG sends only the few pieces that matter.</p>
+    </div>
+  </div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>A company’s leave policy changes every month. Should they fine-tune the LLM or use RAG?</summary><div>RAG. Updating means re-indexing the changed document, which takes minutes. Fine-tuning would mean retraining every month, and the model still could not cite which version of the policy it used.</div></details>
+  <details class="think"><summary>The model answered correctly about a document it was never trained on. Did RAG teach it something?</summary><div>No. RAG never changes the model’s weights. The relevant text was placed in the prompt at question time and the model read it, just as you would read a page handed to you. Remove the document and the model “forgets” it at once.</div></details>
+  <details class="think"><summary>Does RAG completely stop hallucinations?</summary><div>No, it reduces them. If retrieval brings back the wrong chunks, or the model ignores the context, it can still make things up. That is why good RAG prompts say “answer only from the context, otherwise say you don’t know”.</div></details>
+</div>
+</section>
+
+<!-- ============ PIPELINE ============ -->
+<section class="band alt" id="pipeline">
+<div class="wrap">
+  <h2>The whole RAG pipeline, animated</h2>
+  <p class="lede">Two phases. <b>Indexing</b> prepares your documents once, ahead of time. <b>Query time</b> runs for every question a user asks.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A restaurant kitchen. <b>Indexing is the morning prep</b>: vegetables are washed, chopped, labelled and stored in the fridge before the doors open. <b>Query time is cooking an order</b>: grab the right prepped ingredients (retrieve), put them together with the recipe (augment), cook and serve (generate). Nobody chops onions from scratch for every order; that is why indexing happens ahead of time.</p></div>
+  <div class="panel pipe">
+    <svg id="pipeSvg" viewBox="0 0 1000 560" role="img" aria-label="RAG pipeline diagram"></svg>
+    <div class="ctrl" id="pipeCtrl"></div>
+  </div>
+  <div class="panel detail" id="pipeDetail" style="margin-top:14px" aria-live="polite"></div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>Phase 1: indexing (offline, “ingestion”)</h3>
+      <ol>
+        <li><b>Load</b> documents (PDF, web pages, Word, databases) and extract clean text.</li>
+        <li><b>Chunk</b>: split the text into small pieces.</li>
+        <li><b>Embed</b> each chunk into a vector with an embedding model.</li>
+        <li><b>Store</b> vector + original text + metadata in a vector database.</li>
+      </ol>
+      <p>This runs once, and again only for documents that are added or changed.</p>
+    </div>
+    <div>
+      <h3>Phase 2: retrieval and generation (online)</h3>
+      <ol>
+        <li><b>Embed the question</b> with the <i>same</i> embedding model.</li>
+        <li><b>Search</b> the vector database for the closest chunk vectors.</li>
+        <li><b>Retrieve</b> the top-k chunks’ text.</li>
+        <li><b>Augment</b>: build a prompt = instructions + chunks + question.</li>
+        <li><b>Generate</b>: the LLM writes an answer grounded in those chunks.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="tip"><b>Two different models.</b> RAG uses an <b>embedding model</b> to turn text into vectors (for searching) and an <b>LLM</b> to write the answer. They are separate models, often from different providers.</div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>200 new PDFs arrive. Which steps must run, and does the LLM need retraining?</summary><div>Only the indexing steps, and only for the new PDFs: load, chunk, embed, store. No retraining of the LLM or the embedding model. The next question can already find the new content.</div></details>
+  <details class="think"><summary>Why must the question be embedded with the same model as the documents?</summary><div>Each embedding model builds its own “meaning map”. A vector from model A placed in model B’s map lands in a meaningless spot, even if both have the same number of dimensions. Comparing them gives garbage similarity scores.</div></details>
+</div>
+</section>
+
+<!-- ============ CHUNKING ============ -->
+<section class="band" id="chunking">
+<div class="wrap">
+  <h2>Chunking: cutting documents into searchable pieces</h2>
+  <p class="lede">Chunking decides what one search result can be. Get it wrong and nothing later in the pipeline can rescue the answer.</p>
+
+  <div class="split">
+    <div>
+      <h3>Why chunk at all?</h3>
+      <ul>
+        <li><b>Embedding models have an input limit</b> (often 512 tokens; some allow 8,000). Longer text gets cut off.</li>
+        <li><b>One vector per document is blurry.</b> A 40-page manual squeezed into one vector is an average of 50 topics, like a smoothie: you can no longer taste any single fruit. It matches everything weakly and nothing strongly.</li>
+        <li><b>The LLM’s context window is limited</b>, so we want to send small, precise pieces, not whole files.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>The chunk-size trade-off</h3>
+      <ul>
+        <li><b>Too small</b> (one sentence): loses context. “It cannot be carried over.” What is “it”?</li>
+        <li><b>Too large</b> (whole sections): diluted meaning, more irrelevant text in the prompt, fewer chunks fit.</li>
+        <li><b>Common starting point:</b> about 200 to 1,000 tokens with 10 to 20% overlap, then tune by testing.</li>
+      </ul>
+      <div class="tip"><b>Tokens vs characters.</b> Models count <b>tokens</b> (word pieces). In English one token is roughly 4 characters, or about ¾ of a word. The demo below counts characters to keep things visible.</div>
+    </div>
+  </div>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Turning a textbook into <b>revision flashcards</b>. One card holding a whole chapter is useless: you cannot find anything on it. One card saying only “Yes, always.” is useless too: always what? Good cards hold one complete idea. Overlap is like the overlapping edges of photos stitched into a panorama: nothing important disappears in the seam.</p></div>
+  <h3>Chunking playground</h3>
+  <p>The handbook below is split live. Each colour is one chunk; <b>striped text is overlap</b> (it belongs to two chunks). Small numbered tags mark where each chunk starts.</p>
+  <div class="panel">
+    <div class="seg" id="chStrat" role="group" aria-label="Chunking strategy"></div>
+    <div class="ctrl" id="chParams"></div>
+    <div class="stats" id="chStats"></div>
+    <div class="split">
+      <div><div class="doc" id="chDoc"></div></div>
+      <div>
+        <div id="chWhy"></div>
+        <div id="chSims"></div>
+        <h4>Chunks</h4>
+        <div class="clist" id="chList"></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>The six strategies at a glance</h3>
+  <table class="rule stack">
+    <thead><tr><th>Strategy</th><th>Cuts where…</th><th>Good</th><th>Watch out</th></tr></thead>
+    <tbody>
+      <tr><td>Fixed-size</td><td>Every N characters or tokens</td><td>Simple, predictable sizes</td><td>Cuts mid-word and mid-sentence; ignores meaning</td></tr>
+      <tr><td>Fixed-size + overlap</td><td>Every N, but each chunk repeats the end of the previous one</td><td>An idea cut at a border still appears whole in one chunk</td><td>Duplicate storage; near-duplicate search results</td></tr>
+      <tr><td>Sentence-based</td><td>After every N sentences</td><td>Never breaks a sentence</td><td>Uneven sizes; still blind to topic changes</td></tr>
+      <tr><td>Paragraph / line</td><td>At the author’s line breaks</td><td>Natural units of thought</td><td>Headings become tiny useless chunks; some paragraphs are huge</td></tr>
+      <tr><td>Recursive</td><td>Tries paragraph breaks, then lines, then sentences, then words, until each piece fits the size limit</td><td>Respects structure and caps the size. The most common default (for example LangChain’s RecursiveCharacterTextSplitter)</td><td>Still needs a size setting</td></tr>
+      <tr><td>Structure-based</td><td>At headings, HTML tags, Markdown sections, code functions</td><td>Chunks match the author’s organisation; the heading becomes metadata</td><td>Needs structured documents; sections can be very uneven</td></tr>
+      <tr><td>Semantic</td><td>Where meaning changes: neighbouring sentences are embedded and a cut is made where their similarity drops</td><td>Each chunk stays on one topic</td><td>Slower and costlier (embeds every sentence); a threshold to tune</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Metadata travels with each chunk.</b> Store the source file, section heading, page number, date and department next to the chunk. That enables filtering (“only HR documents”), citations (“Handbook, page 4”), and a simple trick: prefixing each chunk with its section title so a lonely sentence keeps its context.</div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>The search returns the chunk “Medical leave cannot be carried over.” and nothing else. The user had asked how many medical-leave days they get. What went wrong?</summary><div>Chunks are too small: the sentence with “12 days” sits in a different chunk. Fixes: bigger chunks, sentence groups, structure-based chunks per section, or overlap, so the facts that belong together travel together.</div></details>
+  <details class="think"><summary>Why does overlap help, if it only repeats text?</summary><div>Fixed-size cuts fall in random places. Without overlap, a sentence split across two chunks is half-present in each and fully present in neither, so neither chunk matches well. Overlap makes sure every short idea appears whole in at least one chunk.</div></details>
+  <details class="think"><summary>Your chunks are whole 30-page documents. What symptom will users notice?</summary><div>Vague retrieval: the same few huge documents come back for very different questions, the prompt fills up with irrelevant pages, costs rise, and the LLM often misses the one relevant line buried in the middle.</div></details>
+</div>
+</section>
+
+<!-- ============ EMBEDDINGS ============ -->
+<section class="band alt" id="embeddings">
+<div class="wrap">
+  <h2>Embeddings: turning meaning into numbers</h2>
+  <p class="lede">An embedding is a list of numbers that captures what a piece of text <i>means</i>. Texts with similar meaning get similar lists, so they sit close together in “meaning space”.</p>
+
+  <div class="panel">
+    <div class="emb" id="embStage">
+      <div class="fade" data-s="0"><b>1 · Text in</b><div class="hq" style="margin:6px 0 0">I feel unwell, can I take a day off?</div></div>
+      <div class="fade" data-s="1"><b>2 · Split into tokens</b> <span class="muted small">(word pieces; note how “unwell” becomes two)</span><div class="tokens" id="embTok" style="margin-top:6px"></div></div>
+      <div class="fade" data-s="2"><b>3 · Through the embedding model</b> <span class="muted small">(a neural network trained so similar meanings land close together)</span>
+        <svg viewBox="0 0 600 90" style="width:100%;max-width:600px;height:auto;display:block" aria-hidden="true" id="embNet"></svg></div>
+      <div class="fade" data-s="3"><b>4 · Out comes a fixed-length vector</b> <span class="muted small">(first 12 of 384 numbers shown)</span><div class="cells" id="embCells" style="margin-top:6px"></div></div>
+      <div class="fade" data-s="4"><b>5 · That vector is a point in meaning space</b>. It lands right beside “Employees can take up to 12 days of paid medical leave”, even though they share almost no words. This is what makes <i>semantic</i> search possible.</div>
+    </div>
+    <div class="ctrl" id="embCtrl"></div>
+  </div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>What you must know about embeddings</h3>
+      <ul>
+        <li><b>Fixed length.</b> A 3-word query and a 300-word chunk both become, say, 384 numbers. Length of text does not change the number of dimensions.</li>
+        <li><b>Typical sizes:</b> 384 (all-MiniLM-L6-v2), 768 (BERT-base style models), 1,536 (OpenAI text-embedding-3-small), 3,072 (text-embedding-3-large). More dimensions can hold finer detail but cost more storage and compute.</li>
+        <li><b>Dimensions have no human names.</b> Real dimensions are not “health” or “money”; meaning is spread across all of them. (Our toy model below labels them only for teaching.)</li>
+        <li><b>Context matters.</b> “bank loan” and “river bank” get different vectors because the surrounding words change the meaning.</li>
+        <li><b>Same model, always.</b> Documents and questions must be embedded by the same model. Change the model and you must re-embed every chunk.</li>
+        <li><b>Input limit.</b> Text beyond the model’s maximum tokens is cut off, which is another reason to chunk.</li>
+        <li><b>Multilingual models</b> place “dog” and “perro” close together, so a Spanish question can find an English document.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Dense vs sparse vectors</h3>
+      <table class="rule stack">
+        <thead><tr><th></th><th>Dense (embeddings)</th><th>Sparse (keywords)</th></tr></thead>
+        <tbody>
+          <tr><td>Length</td><td>Hundreds to a few thousand</td><td>One slot per vocabulary word (tens of thousands)</td></tr>
+          <tr><td>Values</td><td>Almost all non-zero</td><td>Almost all zero</td></tr>
+          <tr><td>Captures</td><td>Meaning, synonyms, paraphrase</td><td>Exact words present</td></tr>
+          <tr><td>Made by</td><td>A trained neural network</td><td>Counting words (TF-IDF, BM25)</td></tr>
+        </tbody>
+      </table>
+      <h3>Peek inside a toy embedding model</h3>
+      <p class="small muted">Our tiny hand-made model has 10 named directions. Type a sentence and see which way it points.</p>
+      <input type="text" id="toyIn" value="My laptop crashed and I lost my password" aria-label="Sentence to embed">
+      <div class="seg" id="toyPresets" style="margin:8px 0"></div>
+      <div class="bars" id="toyBars"></div>
+    </div>
+  </div>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A <b>supermarket</b>. Products with similar uses sit near each other: pasta beside pasta sauce, shampoo far from bananas. An embedding is like a product’s aisle-and-shelf address in a gigantic “meaning supermarket” with hundreds of aisles. To find things like your question, walk to its address and look at the neighbouring shelves. The store’s layout is decided by one manager (the embedding model); use another store’s address and you end up in the wrong aisle.</p></div>
+  <h3>A map of meaning</h3>
+  <p>Real embeddings have hundreds of dimensions, so we squash them to 2D to look at them (tools such as PCA, t-SNE and UMAP do this). Pick a query, or click anywhere on the map, to see its three nearest neighbours.</p>
+  <div class="panel map">
+    <div class="seg" id="mapQ" role="group" aria-label="Query sentence"></div>
+    <svg id="mapSvg" viewBox="0 0 900 470" role="img" aria-label="Two-dimensional meaning map"></svg>
+    <p id="mapNote" class="note" aria-live="polite"></p>
+  </div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>You embedded your documents with model A. A colleague embeds the questions with model B, which has the same 768 dimensions. Will search work?</summary><div>No. Equal size does not mean equal meaning space. Each model arranges meaning its own way, so the scores become noise. Always use the same model for both, or re-embed all documents with the new model.</div></details>
+  <details class="think"><summary>Why can semantic search match “I feel unwell” to “medical leave”, while a keyword search cannot?</summary><div>The embedding model learned from huge amounts of text that “unwell”, “sick” and “medical” appear in similar situations, so it places them in similar directions. Keyword search only checks whether the exact same words appear, and these sentences share none.</div></details>
+</div>
+</section>
+
+<!-- ============ SIMILARITY ============ -->
+<section class="band" id="similarity">
+<div class="wrap">
+  <h2>Cosine similarity: do two arrows point the same way?</h2>
+  <p class="lede">Think of every vector as an arrow from the centre. The <b>direction</b> carries the meaning. Cosine similarity only asks how closely two arrows point in the same direction.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>Two hikers walking <b>north-east</b>. One has walked 2 km, the other 10 km. They are far apart (large Euclidean distance) but heading the same way (cosine similarity 1). For meaning, the heading is what matters, not how far each has walked. A hiker going south-west is heading the opposite way (−1); one going north-west is at a right angle (0).</p></div>
+
+  <div class="split">
+    <div class="panel cos">
+      <svg id="cosSvg" viewBox="0 0 440 440" role="img" aria-label="Two draggable vectors"></svg>
+      <p class="note">Drag the round handles at the arrow tips. A is the question, B is a chunk.</p>
+      <div class="seg" id="cosPresets"></div>
+      <label style="display:flex;gap:10px;align-items:center;margin-top:10px;min-height:44px"><input type="checkbox" id="cosNorm" style="width:22px;height:22px;accent-color:var(--acc)"> Normalise both arrows to length 1</label>
+    </div>
+    <div>
+      <div class="read" id="cosRead"></div>
+      <div class="gauge" id="cosGauge"><i></i><span style="left:0%">−1 opposite</span><span style="left:50%">0 unrelated</span><span style="left:100%">1 same</span></div>
+      <p id="cosVerdict" style="margin-top:34px;font-weight:600" aria-live="polite"></p>
+      <h3>Three ways to measure “close”</h3>
+      <table class="rule stack">
+        <thead><tr><th>Measure</th><th>Looks at</th><th>Better when</th></tr></thead>
+        <tbody>
+          <tr><td>Cosine similarity</td><td>Angle only (ignores length)</td><td>Higher (1 is best, 0 unrelated, −1 opposite)</td></tr>
+          <tr><td>Dot product</td><td>Angle and length together</td><td>Higher</td></tr>
+          <tr><td>Euclidean (L2) distance</td><td>Straight-line gap between the tips</td><td>Lower (0 means identical)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="split" style="margin-top:20px">
+    <div>
+      <h3>The nuances examiners like</h3>
+      <ul>
+        <li><b>Cosine ignores length.</b> Try the first preset: B is three times longer than A but points the same way, so cosine is exactly 1 while the Euclidean distance is large.</li>
+        <li><b>Normalised vectors make them agree.</b> If every vector is scaled to length 1, cosine and dot product give the same number, and Euclidean distance gives the same <i>ranking</i>. Many embedding models output normalised vectors, so databases use the faster dot product.</li>
+        <li><b>Similarity vs distance.</b> Vector databases often report <b>cosine distance = 1 − cosine similarity</b>. Then <i>lower is better</i>. Read the docs before sorting!</li>
+        <li><b>Scores are relative, not percentages.</b> 0.82 does not mean “82% relevant”. One model’s good match might score 0.8, another’s 0.5. Thresholds must be tuned per model.</li>
+        <li><b>In practice</b> text embeddings rarely point in opposite directions; most real scores fall between 0 and 1.</li>
+        <li><b>Use the metric the embedding model was trained for</b> (its documentation says which).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Check yourself</h3>
+      <details class="think"><summary>Chunk A has cosine distance 0.08 to the question; chunk B has 0.41. Which is more relevant?</summary><div>Chunk A. It is a <i>distance</i>, so smaller means closer. As similarity: A is 0.92 and B is 0.59.</div></details>
+      <details class="think"><summary>Two vectors meet at 90°. What is the cosine similarity and what does it mean?</summary><div>0. The arrows share no direction at all, so the texts are unrelated in meaning (not opposite: that would be −1 at 180°).</div></details>
+      <details class="think"><summary>Why prefer cosine over raw Euclidean distance for vectors that are not normalised?</summary><div>Arrow length can depend on things like text length or word frequency rather than meaning. Cosine only compares direction, so a long chunk and a short question about the same topic still score as similar.</div></details>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ VECTOR DB ============ -->
+<section class="band alt" id="vectordb">
+<div class="wrap">
+  <h2>Vector databases: finding the nearest arrows, fast</h2>
+  <p class="lede">A vector database stores millions of vectors and answers one question very quickly: <i>which stored vectors are closest to this one?</i> This is called <b>k-nearest-neighbour (kNN) search</b>.</p>
+
+  <div class="split">
+    <div>
+      <h3>What one record looks like</h3>
+      <pre class="prompt" style="white-space:pre">{
+  "id":       "handbook-medical-01",
+  "vector":   [0.12, -0.48, 0.03, … 384 numbers],
+  "text":     "Employees can take up to 12 days of
+               paid medical leave per year.",
+  "metadata": { "source": "handbook.md",
+                "section": "Medical leave",
+                "dept": "HR", "updated": "2026-03-01" }
+}</pre>
+      <p>The vector is used to <b>search</b>; the text is what gets <b>sent to the LLM</b>; the metadata is used to <b>filter and cite</b>.</p>
+    </div>
+    <div>
+      <h3>Exact search vs approximate search</h3>
+      <ul>
+        <li><b>Exact (brute force / “flat”)</b>: compare the question with every stored vector. Always finds the true nearest, but with 50 million vectors that is far too slow.</li>
+        <li><b>Approximate nearest neighbour (ANN)</b>: use a clever index to check only a small part of the data. Much faster, at the cost of sometimes missing a true neighbour. The share of true neighbours found is called <b>recall</b>.</li>
+        <li>The core trade-off: <b>speed vs recall vs memory</b>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Finding a book in a huge <b>library</b>. Brute force reads the spine of every book in the building: guaranteed, but painfully slow. IVF first walks to the right <i>section</i> (the nearest cluster centre) and searches only those shelves. Much faster, but if the book you wanted was shelved in the section next door, you miss it, unless you also check neighbouring sections (higher nprobe).</p></div>
+  <h3>See it: brute force vs clusters (IVF)</h3>
+  <p><b>IVF</b> (inverted file index) groups vectors into clusters ahead of time. At query time it first finds the nearest cluster centres (×), then searches only inside the closest few clusters (<b>nprobe</b>). Click or tap the map to move the question (★). Try placing it near a border between two clusters with nprobe = 1.</p>
+  <div class="panel ivf">
+    <div class="ctrl">
+      <div class="seg" id="ivfMode" role="group" aria-label="Search method"></div>
+      <label class="rng"><span>Clusters searched (nprobe): <b id="npV">1</b></span><input type="range" id="np" min="1" max="6" value="1"></label>
+    </div>
+    <div class="ctrl">
+      <label style="flex:1;min-width:160px">Filter by department<select id="ivfDept"><option value="">No filter</option><option>HR</option><option>Finance</option><option>IT</option></select></label>
+      <div class="seg" id="ivfWhen" role="group" aria-label="When the filter is applied"></div>
+    </div>
+    <svg id="ivfSvg" viewBox="0 0 900 430" role="img" aria-label="Scatter of stored vectors"></svg>
+    <div class="read" id="ivfRead" style="margin-top:12px"></div>
+    <p id="ivfNote" class="note" aria-live="polite"></p>
+  </div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>HNSW: highways, then local roads</h3>
+      <p><b>HNSW</b> (Hierarchical Navigable Small World) is the most popular ANN index. It links vectors into a graph with several layers. The top layer has few points and long jumps, like motorways. Each lower layer adds more points and shorter links. Search starts at the top, hops greedily towards the question, then drops a layer and repeats until it reaches the bottom, where every vector lives.</p>
+      <p>It is fast and has high recall, but it uses extra memory for all those links.</p>
+      <div class="analogy"><b>Real-life analogy</b><p>Travelling to a friend’s house in another country: a <b>flight</b> gets you to the right city (top layer), a <b>train</b> to the right neighbourhood (middle layer), then you <b>walk</b> the last few streets (bottom layer). You never check every street in the world.</p></div>
+    </div>
+    <div class="panel hnsw"><svg id="hnswSvg" viewBox="0 0 520 330" role="img" aria-label="HNSW layered graph"></svg><p id="hnswNote" class="note" aria-live="polite"></p><div class="ctrl" id="hnswCtrl"></div></div>
+  </div>
+
+  <div class="split" style="margin-top:10px">
+    <div>
+      <h3>Metadata filtering: pre vs post</h3>
+      <ul>
+        <li><b>Pre-filter</b>: keep only matching records (say dept = HR), then search among them. You get k results, all relevant to the filter.</li>
+        <li><b>Post-filter</b>: search everything for the top k, then throw away the non-matching ones. You may end up with <i>fewer than k</i>, even zero. Try it in the demo above.</li>
+      </ul>
+      <div class="analogy"><b>Real-life analogy</b><p>Online shopping. Pre-filter is ticking “Cookbooks” <i>before</i> sorting by bestseller: you see the top 5 cookbooks. Post-filter is taking the top 5 bestsellers of the <i>whole shop</i> and then crossing out everything that is not a cookbook: you might be left with one.</p></div>
+      <h3>Keeping the index fresh</h3>
+      <p>When a document changes, delete its old chunks (find them by a document id in the metadata) and insert the new ones (“upsert”). A stale index is one of the most common reasons for out-of-date answers.</p>
+    </div>
+    <div>
+      <h3>Libraries vs databases</h3>
+      <table class="rule stack">
+        <thead><tr><th>Type</th><th>Examples</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td>Index library</td><td>FAISS, Annoy, hnswlib</td><td>Fast similarity search in memory; you handle storage, metadata, updates</td></tr>
+          <tr><td>Vector database</td><td>Chroma, Pinecone, Weaviate, Qdrant, Milvus</td><td>Storage, metadata filters, add/update/delete, scaling, APIs</td></tr>
+          <tr><td>Extension</td><td>pgvector (PostgreSQL), Elasticsearch / OpenSearch vectors</td><td>Vector search inside a database you already run</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted">Other ANN ideas you may meet: <b>PQ</b> (product quantisation) compresses vectors to save memory at a small accuracy cost.</p>
+    </div>
+  </div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>You ask for the top 5 HR chunks and receive only 2. The database has hundreds of HR chunks. Why?</summary><div>The filter was applied after the search (post-filtering). The global top 5 contained only 2 HR chunks, and the other 3 were discarded. Use pre-filtering, or ask for more candidates before filtering.</div></details>
+  <details class="think"><summary>Raising nprobe in IVF from 1 to 6 (all clusters). What happens to speed and recall?</summary><div>Recall rises to 100% because every cluster is searched, but the speed advantage disappears: it becomes a brute-force search plus the extra step of checking cluster centres.</div></details>
+</div>
+</section>
+
+<!-- ============ SEARCH ============ -->
+<section class="band" id="search">
+<div class="wrap">
+  <h2>Keyword search vs semantic search</h2>
+  <p class="lede">Keyword search matches <b>words</b>. Semantic search matches <b>meaning</b>. Each fails where the other shines, which is why real systems often use both.</p>
+
+  <div class="panel">
+    <label for="sq" class="small muted">Question (pick one or type your own)</label>
+    <input type="search" id="sq" value="How many sick days do I get?">
+    <div class="seg" id="sPresets" style="margin:8px 0"></div>
+    <div class="ctrl">
+      <label class="rng"><span>Hybrid weight: <b id="aV"></b></span><input type="range" id="alpha" min="0" max="100" value="50" aria-label="Hybrid weight, 0 keyword only, 100 semantic only"></label>
+      <label class="rng"><span>Top-k sent to the LLM: <b id="kV">3</b></span><input type="range" id="topk" min="1" max="5" value="3"></label>
+    </div>
+    <p id="sNote" class="tip" aria-live="polite" style="max-width:none"></p>
+    <div class="res" id="sRes"></div>
+    <p class="note">The green outline marks the chunk that truly answers the question. Highlighted words are exact keyword matches. Semantic scores come from our 10-direction toy model.</p>
+  </div>
+  <div class="analogy"><b>Real-life analogy</b><p><b>Keyword search is Ctrl+F</b>: brilliant for “HR-27”, useless if you type “sick” and the page says “medical”. <b>Semantic search is a helpful pharmacist</b>: you say “something for a pounding head” and get paracetamol, even though you never said the word, but ask for product code 40127 and they look puzzled. <b>Hybrid</b> is a shop with both a barcode scanner and a knowledgeable assistant.</p></div>
+
+  <div class="split" style="margin-top:24px">
+    <div>
+      <h3>Keyword (lexical) search: BM25</h3>
+      <p>BM25 is the standard keyword-ranking method, an improved TF-IDF. Without the formula, it rewards three things:</p>
+      <ul>
+        <li><b>Term frequency</b>: a chunk that mentions the word more scores higher, with diminishing returns.</li>
+        <li><b>Rarity (IDF)</b>: rare words across the collection count far more. “HR-27” appears once, so it is a powerful clue; “days” appears everywhere, so it barely helps.</li>
+        <li><b>Length normalisation</b>: long chunks do not win just by containing more words.</li>
+      </ul>
+      <p><b>Strong at:</b> exact codes, IDs, names, acronyms, error messages; fast; easy to explain.<br><b>Weak at:</b> synonyms and paraphrase (“sick” vs “medical”). This is called the <b>vocabulary mismatch</b> problem.</p>
+    </div>
+    <div>
+      <h3>Semantic (dense) search</h3>
+      <p>Embed the question, then find chunks whose vectors point the same way (cosine similarity).</p>
+      <p><b>Strong at:</b> synonyms, paraphrased questions, natural language, other languages.<br><b>Weak at:</b> exact identifiers and rare names (“HR-27” means little to an embedding model), and it can return text that is “about the same topic” but does not answer.</p>
+      <h3>Hybrid search</h3>
+      <p>Run both and merge the lists. Raw scores live on different scales (BM25 might be 7.3, cosine 0.82), so we either rescale and blend them with a weight (as in the slider) or use <b>Reciprocal Rank Fusion (RRF)</b>, which combines the <i>rank positions</i> instead of the scores.</p>
+      <h3>Top-k</h3>
+      <p>How many chunks to pass to the LLM. Too few and the answer may be missing (low recall). Too many and you add noise, cost and the risk of the model overlooking the right one. Some systems also use a minimum similarity threshold. A <b>re-ranker</b> can re-order a wider set of candidates before picking the final k: see the <a href="#better">next chapter</a>.</p>
+    </div>
+  </div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>Users search for “error E-4012” and get generic troubleshooting pages. You use pure semantic search. What do you change?</summary><div>Add keyword search (hybrid). An exact, rare code is exactly what BM25 is good at and what embeddings are weak at.</div></details>
+  <details class="think"><summary>Why can’t we just add the BM25 score and the cosine score together?</summary><div>They are on different scales: BM25 is unbounded (5, 12, 30…), while cosine is mostly 0–1. Adding them lets BM25 dominate. Rescale both first, or use RRF, which only uses rank positions.</div></details>
+</div>
+</section>
+
+
+<!-- ============ BETTER RETRIEVAL ============ -->
+<section class="band alt" id="better">
+<div class="wrap">
+  <h2>Better retrieval: hybrid search, re-ranking and re-indexing</h2>
+  <p class="lede">Three upgrades used in almost every production RAG system. Hybrid search finds more of the right chunks, re-ranking puts the best ones first, and re-indexing keeps the whole index truthful.</p>
+
+  <!-- Hybrid / RRF -->
+  <h3>1. Hybrid search, step by step (Reciprocal Rank Fusion)</h3>
+  <p>Keyword and semantic search each return a ranked list. RRF merges them using <b>positions in the list</b>, not raw scores. Every list gives each chunk <b>1 ÷ (60 + its rank)</b> points, and the points are added up. Being near the top of <i>both</i> lists beats being first in only one.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A <b>talent show with two judges</b>. One marks out of 10, the other out of 100, so adding their marks makes no sense. Instead, use their <i>placings</i>. A singer both judges placed 2nd is a safer winner than one that a single judge loved and the other did not even shortlist.</p></div>
+  <div class="panel">
+    <div class="seg" id="rrfQ" role="group" aria-label="Example question"></div>
+    <div class="rrf" id="rrfStage"></div>
+    <p id="rrfNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="rrfCtrl"></div>
+  </div>
+  <div class="cols2" style="margin-top:12px">
+    <div><b>Why ranks and not scores?</b> BM25 scores can be 3.8 or 25; cosine scores sit around 0–1. Adding them directly lets BM25 dominate. Ranks are on the same scale for every method, so no rescaling is needed.</div>
+    <div><b>Why the 60?</b> It is a damping constant from the original RRF paper. It keeps rank 1 from completely overpowering ranks 2 and 3, so agreement between lists matters more than one list’s favourite.</div>
+    <div><b>Alternative:</b> rescale both score lists to 0–1 and blend with a weight (0.5 keyword + 0.5 semantic), as the slider in the previous chapter does. It needs tuning, but it can favour one method on purpose.</div>
+  </div>
+
+  <!-- Re-ranking -->
+  <h3 style="margin-top:2em">2. Re-ranking: a fast first pass, then a careful second look</h3>
+  <div class="split">
+    <div>
+      <p>The search we have seen so far uses a <b>bi-encoder</b>: the question and each chunk are embedded <i>separately</i> and compared afterwards. The chunk vectors are computed once at indexing time, so searching millions of them is fast. But each chunk was embedded without ever seeing the question, so fine details get lost.</p>
+      <p>A <b>re-ranker</b> is usually a <b>cross-encoder</b>: it reads the question <i>and</i> one chunk <i>together</i> and outputs one relevance score. It can notice that “sick days” plus “carry over” points to a specific rule. It is far more accurate, but it must run once per (question, chunk) pair at question time.</p>
+    </div>
+    <div class="panel"><svg id="encSvg" viewBox="0 0 520 300" role="img" aria-label="Bi-encoder versus cross-encoder"></svg></div>
+  </div>
+  <div class="analogy"><b>Real-life analogy</b><p><b>Hiring.</b> 1,000 applications arrive. A quick CV keyword screen (the fast retriever) shortlists 20. Those 20 get a proper interview (the re-ranker), where the interviewer considers each candidate <i>against this specific job</i>. Three get offers (the final top-k). Interviewing all 1,000 would be more accurate, but impossibly slow.</p></div>
+  <div class="panel" style="margin-top:14px">
+    <div class="hq" style="margin:0 0 12px">Can I carry over my sick days?</div>
+    <div class="rr" id="rrStage"></div>
+    <p id="rrNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="rrCtrl"></div>
+    <p class="note">Stage-1 scores come from the toy model on this page; the cross-encoder scores are illustrative.</p>
+  </div>
+  <div class="cols2" style="margin-top:12px">
+    <div><b>Why not use the cross-encoder on everything?</b> It cannot precompute anything. One million chunks would mean one million model runs per question. So the fast retriever narrows things down to 20–100 candidates, and the re-ranker orders just those.</div>
+    <div><b>What you gain:</b> higher precision, so you can send fewer chunks (smaller k) to the LLM, with the best one first. That also fights “lost in the middle”.</div>
+    <div><b>What it costs:</b> extra delay per question (tens to hundreds of milliseconds) and another model to run. Examples: Cohere Rerank, BGE reranker, MS MARCO cross-encoders, or an LLM asked to rank.</div>
+  </div>
+
+  <!-- Re-indexing -->
+  <h3 style="margin-top:2em">3. Re-indexing: keeping the index in sync with the documents</h3>
+  <p>The vector index is a <b>copy</b> of your documents at the moment you indexed them. When a document changes and the index does not, the bot keeps answering from the old version, confidently and with a citation.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A <b>maps app</b>. When a shop moves, the map must be updated, or it keeps sending people, confidently, to the old address. You update the one shop that moved (incremental), not the whole world map. But if the app switches to a completely new map style and coordinate system (a new embedding model), every location has to be redrawn (full re-index).</p></div>
+  <div class="panel">
+    <div class="reidx" id="riStage"></div>
+    <p id="riNote" class="tip" style="max-width:none" aria-live="polite"></p>
+    <div class="ctrl" id="riCtrl"></div>
+  </div>
+  <div class="split" style="margin-top:16px">
+    <div>
+      <h3>Incremental vs full re-indexing</h3>
+      <table class="rule stack">
+        <thead><tr><th>Type</th><th>When</th><th>What runs</th></tr></thead>
+        <tbody>
+          <tr><td>Incremental</td><td>A few documents added, edited or deleted</td><td>Only those documents: delete their old chunks, re-chunk, re-embed, upsert</td></tr>
+          <tr><td>Full</td><td>You change the embedding model, the chunking strategy or chunk size</td><td>Everything is re-chunked and re-embedded into a fresh index</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Practical rules</h3>
+      <ul>
+        <li><b>Detect changes</b> with a fingerprint (content hash) or last-modified date; skip unchanged files.</li>
+        <li><b>Store a document id on every chunk</b>, so all chunks of one file can be found and deleted together.</li>
+        <li><b>Deleted documents must be deleted from the index too</b>, or the bot keeps quoting a withdrawn policy.</li>
+        <li><b>Full rebuilds without downtime</b>: build the new index next to the old one, then switch traffic over (a “blue-green” swap).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Check yourself</h3>
+  <details class="think"><summary>A chunk is 1st in the keyword list but missing from the semantic list. Another is 2nd in both. With RRF, which wins?</summary><div>The one that is 2nd in both: 1/62 + 1/62 ≈ 0.0323, versus 1/61 ≈ 0.0164 for the one that appears only once. Agreement between methods is rewarded.</div></details>
+  <details class="think"><summary>Why is a cross-encoder more accurate than a bi-encoder, and why don’t we use it for the first search?</summary><div>It reads the question and chunk together, so it can weigh how each word in one relates to the other. But that means nothing can be computed in advance: it has to run on every candidate for every question. That is affordable for 50 candidates, not for 5 million.</div></details>
+  <details class="think"><summary>You switch to a better embedding model. Can you re-embed only new documents?</summary><div>No. Old and new vectors would live in different meaning spaces and could not be compared. Changing the embedding model (or the chunking) requires a full re-index of every document.</div></details>
+</div>
+</section>
+
+<!-- ============ PROMPT ============ -->
+<section class="band alt" id="prompt">
+<div class="wrap">
+  <h2>Augment and generate: building the final prompt</h2>
+  <p class="lede">The “A” in RAG. The retrieved chunks are pasted into a prompt template together with instructions and the user’s question. Then the LLM writes the answer.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>Briefing a <b>lawyer</b>. You hand over a folder of exhibits (the retrieved chunks), the house rules (“rely only on these exhibits; if they don’t cover it, say so”) and the client’s question. The lawyer writes an opinion citing “Exhibit 1, Exhibit 2”. The context window is the size of the lawyer’s desk: only so many papers fit. Pile on 25 folders and the ones in the middle of the stack get skimmed.</p></div>
+
+  <div class="split">
+    <div class="panel">
+      <div class="prompt" id="prm"></div>
+      <div class="ctrl" id="prmCtrl"></div>
+    </div>
+    <div>
+      <div id="prmText" aria-live="polite"></div>
+      <h3>Will it fit? The context-window budget</h3>
+      <p class="small">Everything shares one window: instructions, chunks, question <i>and</i> the answer the model writes.</p>
+      <div class="ctrl">
+        <label class="rng"><span>Chunks (k): <b id="bkV"></b></span><input type="range" id="bk" min="1" max="20" value="5"></label>
+        <label class="rng"><span>Tokens per chunk: <b id="bsV"></b></span><input type="range" id="bs" min="100" max="1500" step="50" value="400"></label>
+      </div>
+      <label class="small muted" for="bw">Model context window</label>
+      <select id="bw"><option value="4096">4,096 tokens (small, older models)</option><option value="8192" selected>8,192 tokens</option><option value="32768">32,768 tokens</option><option value="128000">128,000 tokens</option></select>
+      <div class="budget" id="bBar"></div>
+      <div class="legend"><span style="--c:var(--k5)">Instructions 300</span><span style="--c:var(--k1)">Chunks</span><span style="--c:var(--k2)">Question 50</span><span style="--c:var(--ok)">Reserved for answer 1,000</span></div>
+      <p id="bNote" style="font-weight:600"></p>
+    </div>
+  </div>
+
+  <div class="split" style="margin-top:20px">
+    <div>
+      <h3>What makes a good RAG prompt</h3>
+      <ul>
+        <li><b>Grounding instruction</b>: “Answer only from the context.”</li>
+        <li><b>An escape hatch</b>: “If the answer is not in the context, say you don’t know.” This turns a likely hallucination into an honest “I don’t know”.</li>
+        <li><b>Numbered sources</b> so the model can cite [1], [2], and people can check the answer.</li>
+        <li><b>Low temperature</b> (less randomness) for factual answers.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>More context is not always better</h3>
+      <ul>
+        <li><b>Lost in the middle</b>: models pay most attention to the beginning and end of a long prompt. A key fact buried at position 13 of 25 chunks is often missed. Send fewer, better chunks and put the best first.</li>
+        <li>Irrelevant chunks can distract the model into a wrong answer.</li>
+        <li>Every extra token costs money and adds delay.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Check yourself</h3>
+  <details class="think"><summary>Window 8,000 tokens. Instructions 300, question 50, answer reserve 1,000, chunks 500 tokens each. How many chunks fit?</summary><div>8,000 − 300 − 50 − 1,000 = 6,650 tokens left for chunks. 6,650 ÷ 500 = 13.3, so 13 chunks. (Whether you <i>should</i> send 13 is another matter: think lost in the middle.)</div></details>
+  <details class="think"><summary>The right chunk was retrieved, yet the answer is still wrong. Name two possible reasons.</summary><div>It was buried among many irrelevant chunks (lost in the middle or distraction), or the prompt did not tell the model to stick to the context, so it answered from its own memory. Fixes: fewer, re-ranked chunks; a stricter grounding instruction; citations.</div></details>
+</div>
+</section>
+
+<!-- ============ FAILURES ============ -->
+<section class="band" id="failures">
+<div class="wrap">
+  <h2>When RAG goes wrong, and which knob to turn</h2>
+  <p class="lede">Most RAG bugs are retrieval bugs. Before blaming the LLM, check what was retrieved.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A dish comes out wrong. Before firing the <b>chef</b> (the LLM), check what the <b>pantry</b> delivered (retrieval) and how the ingredients were cut (chunking). A great chef cannot cook a good curry from the wrong ingredients. Debugging RAG is the same: look at the retrieved chunks first.</p></div>
+  <table class="rule stack">
+    <thead><tr><th>Symptom</th><th>Likely cause</th><th>Stage</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>“I don’t know”, though the answer is in the docs</td><td>Retrieval missed it: vocabulary mismatch, chunks too big, k too small</td><td>Search</td><td>Hybrid search, better chunking, larger k, re-ranking</td></tr>
+      <tr><td>Answer mixes up two policies</td><td>Chunks span several topics; no filtering</td><td>Chunking</td><td>Smaller, structure-based chunks; metadata filters</td></tr>
+      <tr><td>Retrieved chunk is a lonely “It cannot be carried over.”</td><td>Chunks too small; lost context</td><td>Chunking</td><td>Larger chunks, overlap, prefix section titles</td></tr>
+      <tr><td>Product codes and IDs never match</td><td>Pure semantic search</td><td>Search</td><td>Add keyword (BM25) search: hybrid</td></tr>
+      <tr><td>Answer is out of date</td><td>Stale index: changed documents not re-indexed</td><td>Indexing</td><td>Re-index on change; dates in metadata</td></tr>
+      <tr><td>Confident answer that is not in any document</td><td>Model ignores context; no grounding instruction</td><td>Prompt</td><td>“Answer only from context”, citations, low temperature</td></tr>
+      <tr><td>Nonsense results after upgrading the embedding model</td><td>Queries and documents embedded by different models</td><td>Embedding</td><td>Re-embed the whole collection</td></tr>
+      <tr><td>Right chunk retrieved but ignored</td><td>Buried among many chunks (lost in the middle)</td><td>Prompt</td><td>Fewer chunks, best ones first, re-ranking</td></tr>
+      <tr><td>Tables and PDF text come out scrambled</td><td>Poor parsing at load time</td><td>Loading</td><td>Better loaders/OCR; clean text before chunking</td></tr>
+    </tbody>
+  </table>
+
+  <div class="split" style="margin-top:20px">
+    <div>
+      <h3>How RAG is evaluated (the basics)</h3>
+      <ul>
+        <li><b>Retrieval quality</b>: did the right chunk appear in the top-k? (<b>recall@k / hit rate</b>) How many of the retrieved chunks were relevant? (<b>precision</b>)</li>
+        <li><b>Faithfulness (groundedness)</b>: is every claim in the answer supported by the retrieved context?</li>
+        <li><b>Answer relevance</b>: does the answer actually address the question?</li>
+      </ul>
+      <p>Evaluate retrieval and generation separately; that tells you which stage to fix.</p>
+    </div>
+    <div>
+      <h3>The tuning knobs</h3>
+      <div class="bars" style="gap:10px">
+        <div><b>Chunk size and overlap</b>: context vs precision</div>
+        <div><b>Chunking strategy</b>: fixed, recursive, structure, semantic</div>
+        <div><b>Embedding model</b>: quality, dimensions, language, cost</div>
+        <div><b>Search type</b>: keyword, semantic, hybrid weight</div>
+        <div><b>k and threshold</b>: recall vs noise</div>
+        <div><b>Index settings</b>: exact vs ANN, nprobe, speed vs recall</div>
+        <div><b>Prompt</b>: grounding, citations, order of chunks</div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ QUIZ ============ -->
+<section class="band alt" id="quiz">
+<div class="wrap">
+  <h2>Quiz: scenario questions</h2>
+  <p class="lede">Pick an answer to see whether it is right and why. Teaching? Ask the room first, then click <b>Show answer</b>.</p>
+  <div class="score" id="qScore"></div>
+  <div class="qfilter seg" id="qFilter" role="group" aria-label="Filter by topic"></div>
+  <div id="qList"></div>
+  <button class="btn" id="qReset">Clear my answers</button>
+</div>
+</section>
+
+<!-- ============ REVISION ============ -->
+<section class="band" id="revision">
+<div class="wrap">
+  <h2>Revision sheet</h2>
+  <div class="split">
+    <div>
+      <h3>Fifteen things to remember</h3>
+      <ol class="rev">
+        <li>RAG = retrieve relevant chunks, add them to the prompt, generate a grounded answer.</li>
+        <li>It fixes stale knowledge, missing private data and unsourced answers; it reduces (does not eliminate) hallucination.</li>
+        <li>RAG never changes model weights; fine-tuning does. RAG adds knowledge, fine-tuning adds behaviour.</li>
+        <li>Indexing (load → chunk → embed → store) runs ahead of time; query time (embed → search → retrieve → augment → generate) runs per question.</li>
+        <li>Chunking is a trade-off: small = precise but context-poor; large = context-rich but diluted.</li>
+        <li>Overlap keeps ideas whole across chunk borders, at the cost of duplicates.</li>
+        <li>Recursive splitting is the common default; structure-based follows headings; semantic cuts where meaning shifts.</li>
+        <li>An embedding is a fixed-length list of numbers capturing meaning; similar meaning → nearby vectors.</li>
+        <li>Always embed queries and documents with the same model; changing the model means re-embedding everything.</li>
+        <li>Cosine similarity compares direction only: 1 same, 0 unrelated, −1 opposite. Cosine distance = 1 − similarity (lower is better).</li>
+        <li>For normalised vectors, cosine and dot product are equal and Euclidean gives the same ranking.</li>
+        <li>Vector DBs do nearest-neighbour search; ANN indexes (HNSW, IVF) trade a little recall for big speed.</li>
+        <li>Pre-filter keeps k results; post-filter can return fewer than k.</li>
+        <li>Keyword search (BM25) wins on exact terms and codes; semantic wins on synonyms; hybrid combines both (often with RRF).</li>
+        <li>Context window limits how much you send; lost in the middle means fewer, better-ordered chunks beat more chunks.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Glossary</h3>
+      <input type="search" id="glQ" placeholder="Search terms, for example cosine" aria-label="Search glossary">
+      <div class="gl" id="gl" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+</section>
+</main>
+</div>
+
+<script>
+{
+// Sample content used by every demo: a made-up company handbook.
+const Corpus = (() => {
+  const DOC = `# Brightleaf Employee Handbook
+
+## Annual leave
+Full-time employees get 24 days of paid annual leave each year. Up to 5 unused days can be carried over to the next year. Leave requests must be submitted two weeks in advance through the HR portal.
+
+## Medical leave
+Employees can take up to 12 days of paid medical leave per year. A doctor's certificate is required for absences longer than three consecutive days. Medical leave cannot be carried over.
+
+## Travel expenses
+Travel expenses are reimbursed within 30 days. Submit receipts using Form HR-27 within one month of the trip. Meals during client visits are covered up to a daily limit.
+
+## IT support
+If your laptop stops working, raise a ticket on the IT helpdesk. Replacement laptops are issued within two working days. Never share your password, even with IT staff.`;
+
+  // Search corpus: smaller pieces of the same handbook, with metadata.
+  const CORPUS = [
+    { id: 'c1', sec: 'Annual leave', dept: 'HR', text: 'Full-time employees get 24 days of paid annual leave each year.' },
+    { id: 'c2', sec: 'Annual leave', dept: 'HR', text: 'Up to 5 unused days can be carried over to the next year.' },
+    { id: 'c3', sec: 'Annual leave', dept: 'HR', text: 'Leave requests must be submitted two weeks in advance through the HR portal.' },
+    { id: 'c4', sec: 'Medical leave', dept: 'HR', text: 'Employees can take up to 12 days of paid medical leave per year.' },
+    { id: 'c5', sec: 'Medical leave', dept: 'HR', text: "A doctor's certificate is required for absences longer than three consecutive days." },
+    { id: 'c11', sec: 'Medical leave', dept: 'HR', text: 'Medical leave cannot be carried over.' },
+    { id: 'c6', sec: 'Travel expenses', dept: 'Finance', text: 'Travel expenses are reimbursed within 30 days.' },
+    { id: 'c7', sec: 'Travel expenses', dept: 'Finance', text: 'Submit receipts using Form HR-27 within one month of the trip.' },
+    { id: 'c8', sec: 'Travel expenses', dept: 'Finance', text: 'Meals during client visits are covered up to a daily limit.' },
+    { id: 'c9', sec: 'IT support', dept: 'IT', text: 'If your laptop stops working, raise a ticket on the IT helpdesk.' },
+    { id: 'c10', sec: 'IT support', dept: 'IT', text: 'Never share your password, even with IT staff.' },
+  ];
+
+  // Toy "embedding model": each known word pushes the vector along some meaning directions.
+  // Real models learn this from billions of sentences; here it is hand-written so it is easy to inspect.
+  const DIMS = ['time off', 'health', 'money', 'travel', 'computers', 'security', 'duration', 'paperwork', 'food', 'people'];
+  const W = (o) => o;
+  const LEX = {
+    leave: W({ 0: 1 }), holiday: W({ 0: 1 }), holidays: W({ 0: 1 }), vacation: W({ 0: 1 }), annual: W({ 0: 0.7, 6: 0.3 }),
+    off: W({ 0: 0.6 }), absence: W({ 0: 0.7, 1: 0.3 }), absences: W({ 0: 0.7, 1: 0.3 }), unused: W({ 0: 0.6 }),
+    carried: W({ 0: 0.6 }), carry: W({ 0: 0.6 }), break: W({ 0: 0.5 }),
+    medical: W({ 1: 1 }), sick: W({ 1: 1, 0: 0.4 }), sickness: W({ 1: 1 }), ill: W({ 1: 1 }), illness: W({ 1: 1 }), unwell: W({ 1: 1 }),
+    doctor: W({ 1: 1 }), "doctor's": W({ 1: 1 }), certificate: W({ 7: 1 }), health: W({ 1: 1 }), fever: W({ 1: 1 }),
+    hospital: W({ 1: 1 }),
+    expenses: W({ 2: 1 }), expense: W({ 2: 1 }), reimbursed: W({ 2: 1 }), reimburse: W({ 2: 1 }), reimbursement: W({ 2: 1 }),
+    money: W({ 2: 1 }), paid: W({ 2: 0.4, 0: 0.2 }), pay: W({ 2: 1 }), salary: W({ 2: 1 }), receipts: W({ 2: 0.6, 7: 0.4 }),
+    receipt: W({ 2: 0.6, 7: 0.4 }), refund: W({ 2: 1 }), covered: W({ 2: 0.7 }), limit: W({ 2: 0.5 }), claim: W({ 2: 0.7, 7: 0.3 }),
+    cost: W({ 2: 1 }), costs: W({ 2: 1 }),
+    travel: W({ 3: 1 }), trip: W({ 3: 1 }), flight: W({ 3: 1 }), client: W({ 3: 0.6, 9: 0.4 }), visits: W({ 3: 0.8 }),
+    hotel: W({ 3: 1 }), customer: W({ 3: 0.6, 9: 0.4 }), taxi: W({ 3: 1 }),
+    laptop: W({ 4: 1 }), laptops: W({ 4: 1 }), computer: W({ 4: 1 }), it: W({ 4: 0.8 }), helpdesk: W({ 4: 0.8, 7: 0.2 }),
+    ticket: W({ 4: 0.5, 7: 0.5 }), broken: W({ 4: 0.7 }), working: W({ 4: 0.4 }), stops: W({ 4: 0.4 }), replacement: W({ 4: 0.6 }),
+    screen: W({ 4: 1 }), crashed: W({ 4: 0.8 }), wifi: W({ 4: 1 }),
+    password: W({ 5: 1 }), share: W({ 5: 0.5 }), login: W({ 5: 0.7, 4: 0.3 }), security: W({ 5: 1 }), hacked: W({ 5: 1 }),
+    days: W({ 6: 0.8 }), day: W({ 6: 0.8 }), year: W({ 6: 0.8 }), years: W({ 6: 0.8 }), weeks: W({ 6: 0.8 }), week: W({ 6: 0.8 }),
+    month: W({ 6: 0.8 }), consecutive: W({ 6: 0.7 }), daily: W({ 6: 0.4, 2: 0.2 }), advance: W({ 6: 0.5 }), long: W({ 6: 0.5 }),
+    many: W({ 6: 0.3 }),
+    request: W({ 7: 1 }), requests: W({ 7: 1 }), submit: W({ 7: 1 }), submitted: W({ 7: 1 }), form: W({ 7: 1 }),
+    portal: W({ 7: 0.7, 4: 0.3 }), raise: W({ 7: 0.6 }), required: W({ 7: 0.6 }), issued: W({ 7: 0.4 }), apply: W({ 7: 1 }),
+    hr: W({ 7: 0.5, 9: 0.5 }),
+    meals: W({ 8: 1 }), meal: W({ 8: 1 }), lunch: W({ 8: 1 }), food: W({ 8: 1 }), dinner: W({ 8: 1 }),
+    employees: W({ 9: 1 }), employee: W({ 9: 1 }), staff: W({ 9: 1 }), 'full-time': W({ 9: 0.7, 6: 0.3 }), manager: W({ 9: 1 }),
+    team: W({ 9: 1 }),
+  };
+
+  const STOP = new Set(('a an the of to in on for and or is are be can do does i my me you your we our it\'s get got ' +
+    'how what when who which with by at as up if than then this that these those from into must will even any ' +
+    'there their them too very about over under should would could have has had not no yes').split(' '));
+
+  return { DOC, CORPUS, DIMS, LEX, STOP };
+})();
+if (typeof module !== 'undefined') module.exports = Corpus;
+
+// Pure logic behind the demos: chunkers, toy embeddings, similarity, keyword search.
+// Every chunker returns ranges [{s, e}] into the original text so the page can colour them in place.
+const Core = ((K) => {
+  const trimRange = (doc, s, e) => {
+    while (s < e && /\s/.test(doc[s])) s++;
+    while (e > s && /\s/.test(doc[e - 1])) e--;
+    return e > s ? { s, e } : null;
+  };
+  const keep = (doc, list) => list.map(([s, e]) => trimRange(doc, s, e)).filter(Boolean);
+
+  // Sentence units: each line is split at . ! ? ; headings count as one unit.
+  function sentences(doc) {
+    const out = [];
+    const re = /[^.!?\n]+[.!?]*/g;
+    let m;
+    while ((m = re.exec(doc))) {
+      const r = trimRange(doc, m.index, m.index + m[0].length);
+      if (r && /[A-Za-z0-9]/.test(doc.slice(r.s, r.e))) out.push(r);
+    }
+    return out;
+  }
+
+  function chunkFixed(doc, size, overlap) {
+    const step = Math.max(1, size - overlap);
+    const out = [];
+    for (let i = 0; i < doc.length; i += step) {
+      const e = Math.min(i + size, doc.length);
+      out.push({ s: i, e });
+      if (e === doc.length) break;
+    }
+    return out;
+  }
+
+  function chunkSentences(doc, n) {
+    const u = sentences(doc);
+    const out = [];
+    for (let i = 0; i < u.length; i += n) out.push({ s: u[i].s, e: u[Math.min(i + n, u.length) - 1].e });
+    return out;
+  }
+
+  function chunkParagraphs(doc) {
+    const out = [];
+    let i = 0;
+    for (const line of doc.split('\n')) {
+      out.push([i, i + line.length]);
+      i += line.length + 1;
+    }
+    return keep(doc, out);
+  }
+
+  function chunkRecursive(doc, size, seps = ['\n\n', '\n', '. ', ' ']) {
+    const out = [];
+    const push = (s, e) => { const r = trimRange(doc, s, e); if (r) out.push(r); };
+    function rec(s, e, lv) {
+      if (e - s <= size) return push(s, e);
+      if (lv >= seps.length) { for (let i = s; i < e; i += size) push(i, Math.min(i + size, e)); return; }
+      const sep = seps[lv];
+      const pieces = [];
+      let i = s;
+      while (i < e) {
+        const j = doc.indexOf(sep, i);
+        if (j === -1 || j >= e) { pieces.push([i, e]); break; }
+        pieces.push([i, j + sep.length]);
+        i = j + sep.length;
+      }
+      if (pieces.length === 1) return rec(s, e, lv + 1);
+      let cs = pieces[0][0], ce = cs;
+      for (const [a, b] of pieces) {
+        if (b - a > size) { if (ce > cs) push(cs, ce); rec(a, b, lv + 1); cs = ce = b; continue; }
+        if (b - cs > size) { push(cs, ce); cs = a; }
+        ce = b;
+      }
+      if (ce > cs) push(cs, ce);
+    }
+    rec(0, doc.length, 0);
+    return out;
+  }
+
+  function chunkStructure(doc) {
+    const out = [];
+    const re = /^#+ .*$/gm;
+    const starts = [];
+    let m;
+    while ((m = re.exec(doc))) starts.push(m.index);
+    if (!starts.length || starts[0] !== 0) starts.unshift(0);
+    starts.forEach((s, i) => out.push([s, i + 1 < starts.length ? starts[i + 1] : doc.length]));
+    return keep(doc, out);
+  }
+
+  // Toy embedding: add up the meaning directions of known words.
+  const words = (t) => (t.toLowerCase().match(/[a-z0-9][a-z0-9'-]*[a-z0-9]|[a-z0-9]/g) || []);
+  function embed(text) {
+    const v = new Array(K.DIMS.length).fill(0);
+    for (const w of words(text)) {
+      const d = K.LEX[w];
+      if (d) for (const k in d) v[k] += d[k];
+    }
+    return v;
+  }
+  const dot = (a, b) => a.reduce((t, x, i) => t + x * b[i], 0);
+  const norm = (a) => Math.sqrt(dot(a, a));
+  const cosine = (a, b) => {
+    const n = norm(a) * norm(b);
+    return n === 0 ? 0 : Math.max(-1, Math.min(1, dot(a, b) / n));
+  };
+  const euclid = (a, b) => Math.sqrt(a.reduce((t, x, i) => t + (x - b[i]) ** 2, 0));
+
+  function chunkSemantic(doc, threshold) {
+    const u = sentences(doc);
+    const vecs = u.map((r) => embed(doc.slice(r.s, r.e)));
+    const sims = vecs.slice(1).map((v, i) => cosine(vecs[i], v));
+    const chunks = [];
+    let start = 0;
+    sims.forEach((sim, i) => {
+      if (sim < threshold) { chunks.push({ s: u[start].s, e: u[i].e }); start = i + 1; }
+    });
+    if (u.length) chunks.push({ s: u[start].s, e: u[u.length - 1].e });
+    return { chunks, units: u, sims };
+  }
+
+  // Keyword search (BM25): rare words count more, repeated words help, long chunks are slightly penalised.
+  const terms = (t) => words(t).filter((w) => !K.STOP.has(w));
+  function bm25(query, docs, k1 = 1.2, b = 0.75) {
+    const dt = docs.map((d) => terms(d.text));
+    const avg = dt.reduce((t, x) => t + x.length, 0) / dt.length;
+    const q = [...new Set(terms(query))];
+    const idf = {};
+    for (const w of q) {
+      const df = dt.filter((x) => x.includes(w)).length;
+      idf[w] = Math.log(1 + (dt.length - df + 0.5) / (df + 0.5));
+    }
+    return dt.map((x) => {
+      let score = 0;
+      const hits = [];
+      for (const w of q) {
+        const tf = x.filter((y) => y === w).length;
+        if (!tf) continue;
+        hits.push(w);
+        score += idf[w] * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * x.length / avg));
+      }
+      return { score, hits };
+    });
+  }
+
+  const semanticScores = (query, docs) => {
+    const q = embed(query);
+    return docs.map((d) => cosine(q, embed(d.text)));
+  };
+
+  // Blend: alpha = weight on semantic, (1 - alpha) on keyword, after scaling each list to 0..1.
+  function hybrid(kw, sem, alpha) {
+    const sc = (a) => { const m = Math.max(...a); return a.map((x) => (m > 0 ? x / m : 0)); };
+    const k = sc(kw), s = sc(sem);
+    return k.map((x, i) => alpha * s[i] + (1 - alpha) * x);
+  }
+
+  // Indices sorted best-first.
+  const ranks = (scores) => scores.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[1]);
+
+  // Reciprocal Rank Fusion: each list gives an item 1 / (k + rank) points; rank starts at 1.
+  function rrf(lists, k = 60, n) {
+    const out = new Array(n).fill(0);
+    for (const l of lists) l.forEach((item, r) => { out[item] += 1 / (k + r + 1); });
+    return out;
+  }
+
+  return {
+    ranks, rrf,
+    sentences, chunkFixed, chunkSentences, chunkParagraphs, chunkRecursive, chunkStructure, chunkSemantic,
+    words, terms, embed, dot, norm, cosine, euclid, bm25, semanticScores, hybrid,
+  };
+})(typeof Corpus !== 'undefined' ? Corpus : require('./corpus.js'));
+if (typeof module !== 'undefined') module.exports = Core;
+
+// Teaching content rendered by ui.js: quiz, glossary, map points, captions.
+const Data = (() => {
+  const TOPICS = { why: 'Why RAG', pipeline: 'Pipeline', chunking: 'Chunking', embeddings: 'Embeddings', similarity: 'Similarity',
+    vectordb: 'Vector DB', search: 'Search', better: 'Hybrid, re-rank, re-index', prompt: 'Prompt', eval: 'Failures & evaluation' };
+
+  // t: topic, q: question, o: options, a: right option index, x: explanation
+  const QUIZ = [
+    { t: 'why', q: 'A support bot confidently quotes a 60-day refund policy. The company has never had one. What is this called?', o: ['Knowledge cutoff', 'Hallucination', 'Context overflow', 'Tokenisation error'], a: 1, x: 'The model produced fluent, plausible text that is not true. A knowledge cutoff is about information that is missing because it is too recent; it can <i>lead</i> to hallucination, but inventing a policy is the hallucination itself.' },
+    { t: 'why', q: 'A law firm’s policies change every week, and lawyers need answers with the source paragraph. Best approach?', o: ['Fine-tune the LLM every week', 'RAG over the policy documents', 'Use a bigger LLM', 'Raise the temperature'], a: 1, x: 'RAG picks up a changed document as soon as it is re-indexed, and it can cite the chunk it used. Weekly fine-tuning is slow, expensive and cannot cite sources.' },
+    { t: 'why', q: 'What changes inside the LLM when you add RAG?', o: ['Its weights are updated with your documents', 'Nothing: relevant text is added to the prompt at question time', 'Its vocabulary grows', 'Its context window doubles'], a: 1, x: 'RAG is “open book”: the model’s parameters stay frozen. Knowledge lives outside the model (non-parametric memory) and is handed over per question.' },
+    { t: 'why', q: 'Which task suits fine-tuning better than RAG?', o: ['Answering from this morning’s sales report', 'Always replying in the company’s strict JSON format and tone', 'Citing page numbers from manuals', 'Answering about a PDF uploaded today'], a: 1, x: 'Fine-tuning changes behaviour: style, format, tone. The other three need fresh or citable knowledge, which is RAG’s job.' },
+    { t: 'pipeline', q: 'Which steps run for every single user question?', o: ['Load and chunk the documents', 'Embed the question, search, build the prompt, generate', 'Train the embedding model', 'Re-embed every chunk'], a: 1, x: 'Loading, chunking and embedding documents happen at indexing time. Per question, only the question is embedded, then search, augment and generate.' },
+    { t: 'pipeline', q: 'Correct order of the indexing phase?', o: ['Embed → chunk → store → load', 'Load → chunk → embed → store', 'Load → embed → store → chunk', 'Chunk → load → store → embed'], a: 1, x: 'You need the text (load) before you can cut it (chunk), and pieces before you can embed them, and vectors before you can store them.' },
+    { t: 'pipeline', q: 'In a RAG system, which model turns text into vectors for searching?', o: ['The LLM that writes the answer', 'An embedding model', 'The vector database', 'The tokenizer'], a: 1, x: 'An embedding model creates vectors. The LLM generates the answer. The vector DB stores and searches the vectors, and the tokenizer only splits text into tokens.' },
+    { t: 'chunking', q: 'The only retrieved chunk is: “It must be approved by your manager.” What is the main problem?', o: ['Chunk too large', 'Chunk too small, so it lost its context', 'Wrong similarity metric', 'The vector DB is too slow'], a: 1, x: 'A lone sentence does not say what “it” is. Use larger chunks, overlap, structure-based chunks, or prefix chunks with their section title.' },
+    { t: 'chunking', q: 'An entire 40-page manual is stored as one chunk. Most likely result?', o: ['Embedding fails with an error', 'One blurry vector that matches many questions weakly and floods the prompt', 'Cosine similarity becomes greater than 1', 'Perfect retrieval'], a: 1, x: 'The vector becomes an average of dozens of topics. Retrieval gets vague, prompts fill with irrelevant text, and the text may exceed the embedding model’s input limit and be cut off.' },
+    { t: 'chunking', q: 'Fixed-size chunking with size 500 and overlap 100 characters. Where does chunk 2 start?', o: ['Character 400', 'Character 500', 'Character 100', 'Character 600'], a: 0, x: 'Each new chunk starts (size − overlap) = 400 characters after the previous one, so characters 400–500 appear in both chunks.' },
+    { t: 'chunking', q: 'Which strategy tries paragraph breaks first, then line breaks, then sentences, then words, until every piece fits the size limit?', o: ['Fixed-size', 'Semantic', 'Recursive', 'Sentence-based'], a: 2, x: 'Recursive splitting falls back to finer separators only when a piece is still too big, so it keeps natural units where it can while capping the size.' },
+    { t: 'chunking', q: 'How does semantic chunking decide where to cut?', o: ['Every 300 characters', 'Where similarity between neighbouring sentences drops', 'At every heading', 'At random'], a: 1, x: 'It embeds sentences and starts a new chunk where the meaning shifts, that is, where neighbouring sentences are no longer similar enough.' },
+    { t: 'chunking', q: 'Main downside of a large overlap (say 50%)?', o: ['Sentences get cut', 'Duplicate text: more storage, embedding cost and near-duplicate results', 'Fewer chunks', 'Cosine similarity stops working'], a: 1, x: 'Overlap repeats text, so the index grows and the top-k results can contain near-copies of the same passage, wasting prompt space.' },
+    { t: 'chunking', q: 'A Markdown policy with clear headings. You want each chunk to be a full section, with the heading kept for citations. Pick:', o: ['Fixed-size', 'Structure-based (document-aware)', 'Sentence-based', 'No chunking'], a: 1, x: 'Structure-based chunking splits on headings and can store the heading as metadata, which is ideal for citations like “Handbook › Medical leave”.' },
+    { t: 'embeddings', q: 'Best description of an embedding?', o: ['A compressed copy of the text', 'A list of numbers capturing meaning, where similar meanings lie close together', 'A keyword index', 'The LLM’s answer'], a: 1, x: 'An embedding is a dense vector. Its position in meaning space, not the exact words, is what makes semantic search work.' },
+    { t: 'embeddings', q: 'Documents were embedded with model A and questions with model B. Both output 768 numbers. Result?', o: ['Works fine, same size', 'Meaningless scores: different meaning spaces', 'Faster search', 'Only Euclidean distance breaks'], a: 1, x: 'Equal dimensions do not mean compatible spaces. Each model arranges meaning differently. Use one model for both, or re-embed everything.' },
+    { t: 'embeddings', q: 'A 3-word query and a 300-word chunk are embedded with the same model. How long are their vectors?', o: ['The chunk’s is 100× longer', 'Exactly the same number of dimensions', 'It depends on the vocabulary', '3 and 300'], a: 1, x: 'An embedding model always outputs a fixed number of dimensions, whatever the input length (up to its input limit).' },
+    { t: 'embeddings', q: 'Which is a sparse vector?', o: ['1,536 numbers from an embedding model', 'A vocabulary-sized vector, mostly zeros, one slot per word', 'A 2D point on a chart', 'An HNSW graph'], a: 1, x: 'Keyword methods (TF-IDF, BM25) produce sparse vectors: huge, mostly zeros. Embeddings are dense: shorter, almost all non-zero.' },
+    { t: 'embeddings', q: '“I deposited cash at the bank” and “we fished from the river bank”. What does a good embedding model do with “bank”?', o: ['Same meaning in both, same contribution', 'Different meaning depending on the surrounding words', 'Ignores the word', 'Raises an error'], a: 1, x: 'Modern embedding models are contextual: the surrounding words shape the meaning, so the two sentences land in different regions.' },
+    { t: 'similarity', q: 'Two vectors point in exactly the same direction; one is 3× longer. Cosine similarity?', o: ['0.33', '1', '3', '0'], a: 1, x: 'Cosine only measures the angle. Same direction means an angle of 0°, so the cosine is 1, whatever the lengths.' },
+    { t: 'similarity', q: 'A cosine similarity of 0 means the two texts are…', o: ['Identical', 'Unrelated (arrows at 90°)', 'Opposite in meaning', 'Too long'], a: 1, x: '0 means perpendicular: no shared direction. Opposite would be −1 at 180°.' },
+    { t: 'similarity', q: 'The DB reports cosine DISTANCE: chunk A 0.08, chunk B 0.41. Which is more similar to the question?', o: ['Chunk A', 'Chunk B', 'Equal', 'Cannot tell'], a: 0, x: 'Distance = 1 − similarity, so lower is closer. A’s similarity is 0.92 and B’s is 0.59.' },
+    { t: 'similarity', q: 'If all vectors are normalised to length 1…', o: ['Dot product gives the same ranking as cosine', 'Euclidean distance stops working', 'All similarities become 1', 'Search becomes impossible'], a: 0, x: 'With unit-length vectors, dot product equals cosine, and Euclidean distance orders results the same way. That is why many systems normalise and then use the cheaper dot product.' },
+    { t: 'vectordb', q: 'Why use approximate nearest neighbour (ANN) search for 50 million vectors?', o: ['It is always more accurate', 'Huge speed-up for a small loss in recall', 'It needs no memory', 'It avoids embeddings'], a: 1, x: 'Exact search compares with all 50M vectors. ANN indexes (HNSW, IVF) check a small fraction and occasionally miss a true neighbour: speed vs recall.' },
+    { t: 'vectordb', q: 'In an IVF index, you raise nprobe (clusters searched) from 1 to 8. Effect?', o: ['Faster and less accurate', 'Slower and higher recall', 'No change', 'Fewer clusters exist'], a: 1, x: 'More clusters searched means more vectors compared: you are less likely to miss a neighbour sitting just across a cluster border, but each search takes longer.' },
+    { t: 'vectordb', q: 'You ask for the top 5 HR chunks and get only 2, though hundreds exist. Most likely cause?', o: ['Pre-filtering', 'Post-filtering: the top 5 were chosen first, then non-HR results removed', 'The vectors are not normalised', 'Chunk overlap'], a: 1, x: 'Post-filtering searches everything first and filters afterwards, so you can end up with fewer than k results. Pre-filtering restricts the search to HR chunks first.' },
+    { t: 'vectordb', q: 'Main difference between FAISS and a vector database such as Chroma or Pinecone?', o: ['FAISS cannot do similarity search', 'FAISS is an index library; vector databases add storage, metadata, updates and scaling', 'Pinecone does not use vectors', 'They are identical'], a: 1, x: 'FAISS is a very fast search library you embed in your own code. Vector databases wrap indexes with persistence, metadata filtering, CRUD operations and APIs.' },
+    { t: 'search', q: 'Users search “error E-4012” and get generic troubleshooting pages from pure semantic search. Fix?', o: ['Larger chunks', 'Add keyword (BM25) search: go hybrid', 'Lower the temperature', 'Use cosine distance'], a: 1, x: 'Exact rare tokens are BM25’s strength and an embedding’s weakness. Hybrid search keeps semantic matching for normal questions and exact matching for codes.' },
+    { t: 'search', q: 'Question: “sick days”. Document: “medical leave”. Why does keyword search miss it?', o: ['BM25 is broken', 'Vocabulary mismatch: no shared words', 'Chunks too small', 'Cosine is negative'], a: 1, x: 'Keyword search can only match words that literally appear. Synonyms need semantic search.' },
+    { t: 'search', q: 'In BM25, why does “HR-27” count more than “days”?', o: ['It is longer', 'It is rare across the collection (high IDF)', 'It has a number', 'It appears first'], a: 1, x: 'Inverse document frequency: words found in few chunks are strong evidence; words found everywhere carry little information.' },
+    { t: 'search', q: 'You raise k from 3 to 30. Most likely effect?', o: ['Only benefits', 'More likely to include the right chunk, but more noise, cost and lost-in-the-middle risk', 'Fewer tokens used', 'Embedding quality improves'], a: 1, x: 'Higher k improves recall but sends more irrelevant text to the LLM. Re-ranking lets you search wide and still send only a few chunks.' },
+    { t: 'better', q: 'Why does Reciprocal Rank Fusion use ranks instead of raw scores?', o: ['Ranks are faster to store', 'BM25 and cosine scores are on different scales; ranks are comparable', 'Scores are secret', 'It only works with two lists'], a: 1, x: 'BM25 scores are unbounded, cosine scores mostly 0–1. Converting to ranks puts both lists on the same footing with no rescaling.' },
+    { t: 'better', q: 'With RRF (constant 60), which chunk ends up higher?', o: ['Rank 1 in keyword only, missing from semantic', 'Rank 2 in both lists', 'They tie exactly', 'Neither is scored'], a: 1, x: 'Rank 2 in both: 1/62 + 1/62 ≈ 0.0323. Rank 1 in one list only: 1/61 ≈ 0.0164. RRF rewards agreement.' },
+    { t: 'better', q: 'A cross-encoder re-ranker is more accurate than a bi-encoder retriever because it…', o: ['Uses more dimensions', 'Reads the question and the chunk together', 'Is a vector database', 'Skips tokenisation'], a: 1, x: 'Seeing both texts at once lets it judge how they relate. A bi-encoder embeds each separately, before it ever sees the question.' },
+    { t: 'better', q: 'Why not run the cross-encoder over all 2 million chunks directly?', o: ['It cannot read chunks', 'It must run once per (question, chunk) pair at query time: far too slow', 'It only supports English', 'It needs the LLM'], a: 1, x: 'Nothing can be precomputed for a cross-encoder. So: a fast retriever narrows to around 50 candidates, then the re-ranker orders those.' },
+    { t: 'better', q: 'You switch to a newer embedding model. What re-indexing is needed?', o: ['Only new documents', 'Full re-index: re-embed every chunk', 'None', 'Only the queries'], a: 1, x: 'Vectors from different models live in different spaces. Every stored vector must be regenerated with the new model.' },
+    { t: 'better', q: 'An HR policy is withdrawn and its file deleted, but the bot still quotes it. What was missed?', o: ['Re-ranking', 'Deleting that document’s chunks from the index', 'Larger chunks', 'Hybrid search'], a: 1, x: 'The index is a copy. Deleting the source file does nothing to the index unless you delete its chunks too, usually found by a document id in the metadata.' },
+    { t: 'better', q: 'How does an incremental re-indexing job know which files to process?', o: ['It re-embeds everything every night', 'It compares a fingerprint (hash) or last-modified date with what was indexed', 'It asks the LLM', 'It checks cosine similarity'], a: 1, x: 'If a file’s content hash or modified date is unchanged, skip it. Only changed, new or deleted files are processed.' },
+    { t: 'prompt', q: 'Purpose of “If the answer is not in the context, say you don’t know”?', o: ['To make answers longer', 'To prevent made-up answers when retrieval misses', 'To speed up search', 'To shrink the context window'], a: 1, x: 'Without an escape hatch, a model handed irrelevant chunks tends to answer from memory or guess. This instruction turns a hallucination into an honest “I don’t know”.' },
+    { t: 'prompt', q: '25 chunks are sent; the right one is number 13 and the LLM misses it. Name of this effect?', o: ['Vocabulary mismatch', 'Lost in the middle', 'Knowledge cutoff', 'Overfitting'], a: 1, x: 'LLMs attend best to the start and end of long contexts. Send fewer chunks, put the best first, and use a re-ranker.' },
+    { t: 'prompt', q: 'Window 8,000 tokens. Instructions 300, question 50, answer reserve 1,000, chunks 500 each. Maximum chunks?', o: ['16', '13', '14', '10'], a: 1, x: '8,000 − 1,350 = 6,650 tokens for chunks; 6,650 ÷ 500 = 13.3, so 13 whole chunks.' },
+    { t: 'prompt', q: 'Can RAG eliminate hallucination completely?', o: ['Yes, always', 'No: it reduces it, but bad retrieval or ignored context can still cause it', 'Only with fine-tuning', 'Only with cosine similarity'], a: 1, x: 'RAG grounds the model but does not force it. Retrieval quality, prompt instructions and evaluation all still matter.' },
+    { t: 'eval', q: 'A policy changed last month and the bot gives the old answer, with a citation. Most likely cause?', o: ['Hallucination', 'Stale index: the changed document was not re-indexed', 'Chunk overlap', 'Low temperature'], a: 1, x: 'The bot faithfully quoted what is in the index, and the index is out of date. Re-index on change and keep updated dates in the metadata.' },
+    { t: 'eval', q: '“Did the correct chunk appear anywhere in the top-k?” measures…', o: ['Faithfulness', 'Retrieval recall@k (hit rate)', 'Answer fluency', 'Latency'], a: 1, x: 'That is a retrieval metric. Faithfulness instead checks whether the generated answer is supported by the retrieved context.' },
+    { t: 'eval', q: 'The answer is fluent and relevant, but one claim appears in none of the retrieved chunks. Which metric catches this?', o: ['Recall@k', 'Faithfulness / groundedness', 'Chunk size', 'Top-k'], a: 1, x: 'Faithfulness checks every claim against the context. An unsupported claim means the model added something from memory or invented it.' },
+  ];
+
+  const GLOSS = [
+    ['RAG', 'Retrieval-Augmented Generation: retrieve relevant text, add it to the prompt, generate a grounded answer.'],
+    ['LLM', 'Large language model: generates text; in RAG it writes the final answer.'],
+    ['Hallucination', 'Fluent, confident output that is false or unsupported.'],
+    ['Knowledge cutoff', 'The date after which the model saw no training data.'],
+    ['Parametric memory', 'Knowledge stored inside the model’s weights.'],
+    ['Non-parametric memory', 'Knowledge kept outside the model (your documents/index) and supplied at question time.'],
+    ['Fine-tuning', 'Extra training that changes model weights, mainly to change behaviour, style or format.'],
+    ['Token', 'A word piece the model reads; roughly 4 characters of English.'],
+    ['Context window', 'Maximum tokens a model handles at once, input and output together.'],
+    ['Indexing / ingestion', 'Offline phase: load, chunk, embed, store.'],
+    ['Document loader', 'Extracts text from PDFs, web pages, Word files and so on.'],
+    ['Chunk', 'A piece of a document that is embedded and retrieved as one unit.'],
+    ['Chunk overlap', 'Text repeated at the end of one chunk and the start of the next, so ideas are not cut in half.'],
+    ['Recursive splitting', 'Split by paragraphs, then lines, sentences, words, until each piece fits a size limit.'],
+    ['Structure-based chunking', 'Split at headings, sections, tags or code blocks.'],
+    ['Semantic chunking', 'Cut where similarity between neighbouring sentences drops.'],
+    ['Metadata', 'Extra fields stored with a chunk (source, section, date, department) for filtering and citations.'],
+    ['Embedding', 'A fixed-length list of numbers that captures meaning.'],
+    ['Embedding model', 'The neural network that turns text into embeddings (separate from the LLM).'],
+    ['Dimension', 'One position in a vector; embeddings have hundreds to thousands.'],
+    ['Dense vector', 'Short, mostly non-zero vector from an embedding model; captures meaning.'],
+    ['Sparse vector', 'Long, mostly zero vector with one slot per word; used by keyword methods.'],
+    ['Cosine similarity', 'How closely two vectors point the same way: 1 same, 0 unrelated, −1 opposite.'],
+    ['Cosine distance', '1 − cosine similarity; lower means more similar.'],
+    ['Dot product', 'A similarity that combines angle and length; equals cosine for normalised vectors.'],
+    ['Euclidean (L2) distance', 'Straight-line distance between vector tips; lower is more similar.'],
+    ['Normalisation', 'Scaling a vector to length 1 so only its direction remains.'],
+    ['Vector database', 'Stores vectors with text and metadata and finds nearest neighbours fast.'],
+    ['kNN', 'k-nearest-neighbour search: find the k closest vectors.'],
+    ['ANN', 'Approximate nearest neighbour: much faster search that may miss a few true neighbours.'],
+    ['Recall', 'Share of the true nearest neighbours (or relevant chunks) that were actually found.'],
+    ['HNSW', 'Layered graph index: long hops on top layers, short hops below.'],
+    ['IVF', 'Cluster-based index: search only the nearest few clusters (nprobe).'],
+    ['Pre-filter / post-filter', 'Apply metadata filters before searching (k results) or after (maybe fewer than k).'],
+    ['FAISS', 'Open-source library for fast vector similarity search.'],
+    ['Keyword (lexical) search', 'Matches exact words, for example with BM25.'],
+    ['BM25', 'Keyword ranking: rewards term frequency and rare words, normalises for length.'],
+    ['TF-IDF', 'Term frequency × inverse document frequency; BM25’s simpler ancestor.'],
+    ['Vocabulary mismatch', 'Relevant text uses different words from the question (sick vs medical).'],
+    ['Semantic (dense) search', 'Finds chunks by meaning using embeddings.'],
+    ['Hybrid search', 'Combines keyword and semantic results.'],
+    ['RRF', 'Reciprocal Rank Fusion: merge ranked lists by adding 1/(60 + rank) per list.'],
+    ['Top-k', 'How many retrieved chunks are passed on to the LLM.'],
+    ['Bi-encoder', 'Embeds question and chunk separately; fast, precomputable; used for first-stage search.'],
+    ['Cross-encoder', 'Reads question and chunk together to score relevance; accurate but slow.'],
+    ['Re-ranking', 'Re-ordering first-stage candidates with a more accurate model before choosing the final k.'],
+    ['Re-indexing', 'Updating the index when documents change (incremental) or when the embedding model or chunking changes (full).'],
+    ['Upsert', 'Insert a record, or update it if the id already exists.'],
+    ['Content hash', 'A fingerprint of a file’s content, used to detect whether it changed.'],
+    ['Blue-green swap', 'Build a new index beside the live one, then switch traffic over with no downtime.'],
+    ['Prompt template', 'Fixed text with slots for instructions, context and question.'],
+    ['Grounding', 'Making the answer rely on supplied context, not model memory.'],
+    ['Lost in the middle', 'LLMs often overlook information placed in the middle of long contexts.'],
+    ['Faithfulness', 'Whether every claim in the answer is supported by the retrieved context.'],
+    ['Recall@k / hit rate', 'Whether the relevant chunk appears in the top-k results.'],
+  ];
+
+  // Meaning map: hand-placed 2D sketch (x 0–900, y 0–470), cluster colour index c.
+  const MAP = [
+    ['a cat asleep on the sofa', 120, 90, 1], ['a kitten napping on a rug', 160, 130, 1], ['dog chasing a ball', 70, 150, 1], ['puppy training tips', 110, 195, 1],
+    ['sourdough bread recipe', 690, 80, 2], ['how to bake a cake', 760, 120, 2], ['spicy paneer curry', 650, 150, 2], ['picnic sandwiches by the river', 600, 215, 2],
+    ['bank loan interest rates', 690, 370, 0], ['opening a savings account', 770, 330, 0], ['credit card annual fee', 620, 410, 0], ['stock market crash', 780, 420, 0],
+    ['paid medical leave policy', 260, 330, 3], ['sick note from a doctor', 210, 380, 3], ['flu symptoms and fever', 150, 420, 3], ['annual holiday allowance', 340, 380, 3],
+    ['cricket world cup final', 430, 110, 4], ['football match result', 480, 60, 4], ['marathon training plan', 380, 190, 4],
+  ];
+  const MAPQ = [
+    ['I feel unwell, can I take a day off?', 225, 350],
+    ['my puppy chewed my shoe', 95, 170],
+    ['interest on my savings', 735, 355],
+    ['picnic on the river bank', 625, 185],
+    ['my knee hurts after running', 280, 270],
+  ];
+  const MAPN = {
+    'picnic on the river bank': 'It contains the word “bank”, yet it lands with food and outdoor sentences, far from banking. The context changed the meaning.',
+    'my knee hurts after running': 'It falls between health and sports, because it really is about both. Its neighbours come from two clusters.',
+  };
+
+  const SEARCH_PRESETS = [
+    ['How many sick days do I get?', 'c4', 'Semantic search wins: “sick” never appears in the handbook, so keyword search grabs chunks that happen to contain “days”. Look at Hybrid too: at 50/50 the keyword noise still drags the wrong chunk to #1. Slide the weight to about 60% semantic and watch it recover. The weight is a tuning knob, not magic.'],
+    ['What is Form HR-27?', 'c7', 'Keyword search wins: “HR-27” is a rare, exact token. The toy embedding has no idea what HR-27 means and prefers the chunk about the HR portal.'],
+    ['My computer is broken, who do I contact?', 'c9', 'Keyword search finds nothing: the handbook says “laptop” and “helpdesk”, not “computer” or “contact”. Semantic search understands.'],
+    ['Is lunch paid when I meet a customer?', 'c8', 'Keyword search latches on to “paid” (leave chunks). Semantic search links lunch → meals and customer → client.'],
+    ['Can I carry unused holidays to next year?', 'c2', 'Both agree here: plenty of shared words and shared meaning. Hybrid is confident.'],
+  ];
+
+  const RRF_QS = [
+    ['Form HR-27 deadline', 'c7', 'Semantic search puts the HR-portal chunk first (wrong). Keyword search is sure about HR-27, and since semantic also ranks it 2nd, the fused list puts the right chunk on top.'],
+    ['Do I need a doctor note if I am ill for 4 days?', 'c5', 'This time keyword search is fooled by “days” and ranks annual leave first. Semantic search puts the doctor’s-certificate rule first, and keyword ranks it 3rd, so fusion picks it.'],
+  ];
+
+  // Re-ranking demo: illustrative cross-encoder scores for "Can I carry over my sick days?"
+  const CROSS = { c11: 0.94, c4: 0.46, c2: 0.12, c5: 0.31, c1: 0.07, c3: 0.04, c6: 0.02, c8: 0.02, c7: 0.01, c9: 0.01, c10: 0.01 };
+
+  return { TOPICS, QUIZ, GLOSS, MAP, MAPQ, MAPN, SEARCH_PRESETS, RRF_QS, CROSS };
+})();
+if (typeof module !== 'undefined') module.exports = Data;
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NS = 'http://www.w3.org/2000/svg';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KC = ['var(--k0)', 'var(--k1)', 'var(--k2)', 'var(--k3)', 'var(--k4)', 'var(--k5)'];
+const kc = (i) => KC[i % KC.length];
+const f2 = (x) => x.toFixed(2);
+const { DOC, CORPUS, DIMS } = Corpus;
+const byId = Object.fromEntries(CORPUS.map((c) => [c.id, c]));
+const unit = (v) => { const n = Core.norm(v); return n ? v.map((x) => x / n) : v; };
+function svgPoint(svg, e) {
+  const p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+function rng(seed) { // mulberry32: repeatable "random" numbers
+  return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---------- step-through controls (Prev / Next / Play, dots, arrow keys) ----------
+const steppers = [];
+function stepper(ctrlId, n, render) {
+  const el = document.getElementById(ctrlId);
+  el.innerHTML = `<button class="btn prev">Prev</button><button class="btn pri next">Next</button><button class="btn play">Play</button><span class="count"></span><div class="dots">${Array.from({ length: n }, (_, k) => `<button aria-label="Step ${k + 1}"></button>`).join('')}</div>`;
+  const prev = $('.prev', el), next = $('.next', el), play = $('.play', el), count = $('.count', el);
+  const dots = $$('.dots button', el);
+  let i = 0, timer = null;
+  const go = (k) => {
+    i = Math.max(0, Math.min(n - 1, k));
+    prev.disabled = i === 0; next.disabled = i === n - 1;
+    count.textContent = `Step ${i + 1} of ${n}`;
+    dots.forEach((d, j) => d.setAttribute('aria-current', String(j === i)));
+    render(i);
+  };
+  const stop = () => { clearInterval(timer); timer = null; play.textContent = 'Play'; };
+  prev.onclick = () => { stop(); go(i - 1); };
+  next.onclick = () => { stop(); go(i + 1); };
+  dots.forEach((d, j) => { d.onclick = () => { stop(); go(j); }; });
+  play.onclick = () => {
+    if (timer) return stop();
+    if (i === n - 1) go(0);
+    play.textContent = 'Pause';
+    timer = setInterval(() => { if (i >= n - 1) stop(); else go(i + 1); }, 3400);
+  };
+  const s = { el, go, stop, get i() { return i; } };
+  steppers.push(s);
+  go(0);
+  return s;
+}
+addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+  let best = null, bv = 0;
+  for (const s of steppers) {
+    const r = (s.el.closest('.panel') || s.el).getBoundingClientRect();
+    const vis = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (vis > bv) { bv = vis; best = s; }
+  }
+  if (!best || bv < 80) return;
+  e.preventDefault();
+  best.stop();
+  best.go(best.i + (e.key === 'ArrowRight' ? 1 : -1));
+});
+
+// ---------- hero: closed book vs open book ----------
+function initHero() {
+  stepper('heroCtrl', 4, (i) => $$('#heroStage .fade').forEach((el) => el.classList.toggle('on', +el.dataset.s <= i)));
+}
+
+// ---------- pipeline ----------
+const PQ = 'How many sick days do I get?';
+function initPipeline() {
+  const svg = $('#pipeSvg');
+  const N = {
+    docs: [30, 70, 160, 96, 'Documents', 'PDF, web, Word'], chunk: [240, 70, 160, 96, 'Chunking', 'split into pieces'],
+    embA: [450, 70, 170, 96, 'Embedding model', 'text → vector'], db: [760, 150, 210, 200, 'Vector database', 'vectors + text + metadata'],
+    q: [30, 390, 160, 96, 'Question', 'from the user'], embB: [240, 390, 170, 96, 'Embedding model', 'the same model'],
+    search: [450, 390, 170, 96, 'Similarity search', 'nearest vectors'], prompt: [650, 390, 150, 96, 'Prompt builder', 'chunks + question'],
+    llm: [850, 390, 120, 96, 'LLM', 'writes answer'], ans: [650, 505, 320, 44, 'Answer with sources', ''],
+  };
+  const W = {
+    w1: 'M190 118H240', w2: 'M400 118H450', w3: 'M620 118H700V230H760', w4: 'M190 438H240', w5: 'M410 438H450',
+    w6: 'M560 390V330H760', w7: 'M780 350V390', w8: 'M800 438H850', w9: 'M910 486V505', w11: 'M110 486V498H672V486',
+  };
+  const node = (id, [x, y, w, h, t, s]) => `<g class="node" id="n-${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>` +
+    (h < 50 ? `<text x="${x + 16}" y="${y + 28}">${t}</text>` : `<text x="${x + 14}" y="${y + 28}">${t}</text><text class="sub" x="${x + 14}" y="${y + 48}">${s}</text>`) + '</g>';
+  const mini = (x, y, c) => [8, 14, 5, 11, 16, 7].map((h, i) => `<rect x="${x - 12 + i * 4}" y="${y - h / 2}" width="3" height="${h}" fill="${c}"/>`).join('');
+  let fill = '';
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) fill += mini(800 + c * 40, 232 + r * 34, kc(c + r));
+  svg.innerHTML = `
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+    <rect class="lanebg" x="10" y="42" width="980" height="140" rx="14"/><text class="lane" x="24" y="30">Phase 1 · Indexing: runs ahead of time</text>
+    <rect class="lanebg" x="10" y="376" width="980" height="178" rx="14"/><text class="lane" x="24" y="366">Phase 2 · Query time: runs for every question</text>
+    ${Object.entries(W).map(([k, d]) => `<path class="wire" id="${k}" d="${d}" marker-end="url(#arr)"/>`).join('')}
+    <path class="wire" id="w10" d="M535 166L325 390" stroke-dasharray="6 6"/><text class="lane" x="446" y="292">same model</text>
+    ${Object.entries(N).map(([k, v]) => node(k, v)).join('')}
+    <g id="dbfill" opacity="0" style="transition:opacity .5s">${fill}</g>
+    <g id="pk"></g>`;
+  const layer = $('#pk', svg);
+  const shape = (k, c, label) => ({
+    doc: '<rect x="-10" y="-13" width="20" height="26" rx="2" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5"/><path d="M-6 -6h12M-6 -1h12M-6 4h8" stroke="var(--mute)" stroke-width="1.5"/>',
+    chunk: `<rect x="-12" y="-7" width="24" height="14" rx="4" fill="${c}"/>`,
+    vec: mini(0, 0, c),
+    q: '<rect x="-14" y="-11" width="28" height="22" rx="8" fill="var(--ink)"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="var(--bg)">?</text>',
+    txt: `<rect x="${-(label || '').length * 3.6 - 9}" y="-11" width="${(label || '').length * 7.2 + 18}" height="22" rx="11" fill="${c}"/><text y="5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">${label}</text>`,
+  }[k]);
+  let raf = 0;
+  const along = (pts, e) => {
+    const seg = []; let L = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+    let t = e * L;
+    for (let i = 0; i < seg.length; i++) {
+      if (t <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, t / seg[i]) : 1; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; }
+      t -= seg[i];
+    }
+    return pts[0];
+  };
+  function animate(list) {
+    cancelAnimationFrame(raf);
+    layer.innerHTML = '';
+    const items = list.map((p) => {
+      const g = document.createElementNS(NS, 'g');
+      g.innerHTML = `<g>${shape(p.a, p.c, p.l)}</g><g opacity="0">${shape(p.b || p.a, p.c, p.l)}</g>`;
+      layer.appendChild(g);
+      return { p, g, A: g.firstChild, B: g.lastChild };
+    });
+    const t0 = performance.now();
+    const tick = (now) => {
+      let live = false;
+      for (const it of items) {
+        let t = reduce ? 1 : (now - t0 - (it.p.d || 0)) / 1100;
+        if (t < 1) live = true;
+        t = Math.max(0, Math.min(1, t));
+        const e = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+        const [x, y] = along(it.p.pts, e);
+        it.g.setAttribute('transform', `translate(${x} ${y})`);
+        it.g.setAttribute('opacity', t === 0 && it.p.d ? 0 : 1);
+        if (it.p.b) { it.A.setAttribute('opacity', e < 0.5 ? 1 : 0); it.B.setAttribute('opacity', e < 0.5 ? 0 : 1); }
+      }
+      if (live) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // concrete data for the side panel
+  const sec = Core.chunkStructure(DOC).slice(1).map((r) => DOC.slice(r.s, r.e));
+  const vecTxt = (t) => '[' + unit(Core.embed(t)).map(f2).join(', ') + ', … ]';
+  const sem = Core.semanticScores(PQ, CORPUS);
+  const order = Core.ranks(sem);
+  const top = order.slice(0, 3).map((i) => CORPUS[i]);
+  const cites = top.map((c, i) => `[${i + 1}] (Handbook › ${c.sec}) ${c.text}`).join('\n');
+  const promptTxt = `You are Brightleaf’s HR assistant. Answer ONLY from the context.\nIf the answer is not in the context, say "I don't know". Cite sources as [n].\n\nCONTEXT:\n${cites}\n\nQUESTION: ${PQ}`;
+  const S = [
+    { on: ['docs'], w: [], pk: [0, 1, 2].map((i) => ({ a: 'doc', pts: [[70 + i * 25, -20], [80 + i * 30, 142]], d: i * 160 })),
+      h: 'Load the documents', x: `<p>Loaders pull plain text out of each file and clean it: remove page headers and footers, menus, and repeated boilerplate. Useful facts such as file name, title and page number are kept as metadata.</p><div class="chips"><span class="chip">handbook.md</span><span class="chip">expenses-policy.pdf</span><span class="chip">it-faq.html</span></div>` },
+    { on: ['chunk'], w: ['w1'], pk: [0, 1, 2, 3].map((i) => ({ a: 'chunk', c: kc(i), pts: [[110, 142], [215, 142], [278 + i * 28, 142]], d: i * 120 })),
+      h: 'Split into chunks', x: `<p>Each section of the handbook becomes one chunk here (structure-based chunking). Each chunk will get its own vector.</p><div class="chips">${sec.map((t, i) => `<span class="chip kc" style="--c:${kc(i)}">${esc(t.split('\n')[0].replace(/^#+ /, ''))}: ${esc(t.split('\n')[1].slice(0, 46))}…</span>`).join('')}</div>` },
+    { on: ['embA'], w: ['w2'], pk: [0, 1, 2, 3].map((i) => ({ a: 'chunk', b: 'vec', c: kc(i), pts: [[278 + i * 28, 142], [425, 118], [494 + i * 28, 142]], d: i * 140 })),
+      h: 'Embed every chunk', x: `<p>The embedding model turns each chunk into a list of numbers. Below are vectors from this page’s 10-direction toy model; real models output 384 to 3,072 numbers.</p>${sec.slice(0, 3).map((t, i) => `<p class="small" style="margin:6px 0 2px"><b style="color:${kc(i)}">${esc(t.split('\n')[0].replace(/^#+ /, ''))}</b></p><div class="vec">${vecTxt(t)}</div>`).join('')}` },
+    { on: ['db'], w: ['w3'], pk: [0, 1, 2, 3].map((i) => ({ a: 'vec', c: kc(i), pts: [[494 + i * 28, 142], [700, 118], [700, 230], [800 + i * 40, 232]], d: i * 140 })),
+      h: 'Store vector + text + metadata', x: `<p>Each record keeps the vector (for searching), the original text (to send to the LLM later) and metadata (for filters and citations).</p><pre class="vec" style="white-space:pre-wrap">{ id: "handbook-medical", vector: ${vecTxt(sec[1])},\n  text: "${esc(sec[1].split('\n')[1].slice(0, 60))}…",\n  metadata: { source: "handbook.md", section: "Medical leave" } }</pre><p class="small muted">Indexing is done. Everything from here on happens when a user asks something.</p>` },
+    { on: ['q'], w: [], pk: [{ a: 'q', pts: [[-20, 462], [110, 462]] }],
+      h: 'A user asks a question', x: `<div class="hq" style="margin:0 0 10px">${PQ}</div><p>Note that the handbook never uses the word “sick”. It says “medical leave”. Keyword matching would struggle; meaning-based search will not.</p>` },
+    { on: ['embB'], w: ['w4', 'w10'], pk: [{ a: 'q', b: 'vec', c: 'var(--acc)', pts: [[110, 462], [215, 438], [325, 462]] }],
+      h: 'Embed the question with the same model', x: `<p>The question goes through the <b>same</b> embedding model, so it lands in the same meaning space as the chunks.</p><div class="vec">${vecTxt(PQ)}</div><p class="small muted">Look at the second number (the “health” direction in our toy model): high for the question and for the medical-leave chunk.</p>` },
+    { on: ['search', 'db'], w: ['w5', 'w6'], pk: [{ a: 'vec', c: 'var(--acc)', pts: [[325, 462], [430, 438], [535, 462]] }, { a: 'txt', c: 'var(--acc)', l: 'compare', pts: [[560, 420], [560, 330], [760, 330], [810, 300]], d: 900 }],
+      h: 'Similarity search', x: `<p>The question vector is compared with stored vectors using cosine similarity (an ANN index makes this fast). Highest first:</p><div class="bars">${order.slice(0, 5).map((i) => `<div class="bar" style="grid-template-columns:minmax(0,1fr) 46px"><span class="small">${esc(CORPUS[i].text)}</span><em>${f2(sem[i])}</em></div>`).join('')}</div>` },
+    { on: ['db', 'prompt'], w: ['w7'], pk: [0, 1, 2].map((i) => ({ a: 'chunk', c: kc(i + 1), pts: [[840 + i * 30, 300], [780, 360], [699 + i * 26, 462]], d: i * 150 })),
+      h: 'Retrieve the top-k chunks (k = 3)', x: `<p>The database returns the <b>text</b> of the three closest chunks, with their metadata:</p>${top.map((c, i) => `<p class="chip kc" style="--c:${kc(i + 1)};margin:6px 0">[${i + 1}] ${esc(c.text)} <span class="muted">· ${c.sec}</span></p>`).join('')}` },
+    { on: ['prompt'], w: ['w11'], pk: [{ a: 'q', pts: [[110, 462], [110, 498], [672, 498], [672, 462]] }],
+      h: 'Augment: build the prompt', x: `<p>Instructions + retrieved chunks + question become one prompt:</p><pre class="prompt" style="font-size:13px">${esc(promptTxt)}</pre>` },
+    { on: ['llm', 'ans'], w: ['w8', 'w9'], pk: [{ a: 'doc', pts: [[725, 462], [910, 462]] }, { a: 'txt', c: 'var(--ok)', l: '12 days [1]', pts: [[910, 462], [910, 500], [890, 527]], d: 1000 }],
+      h: 'Generate a grounded answer', x: `<div class="bub good" style="margin-bottom:10px">You get up to <b>12 days</b> of paid medical leave per year [1]. If you are off for more than three days in a row, you need a doctor’s certificate [2].</div><p>The LLM wrote this by reading the chunks it was given. Chunk [3] was retrieved but not needed; the model only uses what is relevant. The [n] citations let the reader check the source.</p>` },
+  ];
+  const detail = $('#pipeDetail');
+  stepper('pipeCtrl', S.length, (i) => {
+    const done = new Set(S.slice(0, i).flatMap((s) => s.on));
+    for (const k in N) { const g = $('#n-' + k, svg); g.classList.toggle('on', S[i].on.includes(k)); g.classList.toggle('done', done.has(k) && !S[i].on.includes(k)); }
+    $$('.wire', svg).forEach((w) => w.classList.toggle('on', S[i].w.includes(w.id)));
+    $('#dbfill', svg).setAttribute('opacity', i >= 3 ? 1 : 0);
+    animate(S[i].pk);
+    detail.innerHTML = `<p class="kicker">${i < 4 ? 'Indexing' : 'Query time'} · step ${i + 1}</p><h3>${S[i].h}</h3>${S[i].x}`;
+  });
+}
+
+// ---------- chunking playground ----------
+function initChunking() {
+  const P = { size: 200, overlap: 40, n: 2, th: 0.3, rsize: 250 };
+  const ST = {
+    fixed: { name: 'Fixed-size', ctl: ['size', 'overlap'], run: () => Core.chunkFixed(DOC, P.size, P.overlap),
+      how: 'Cuts every N characters, wherever that falls. The overlap slider repeats the end of each chunk at the start of the next.',
+      pro: 'Simplest possible; every chunk has the same size.', con: 'Cuts words and sentences in half (see “cut mid-word”).', use: 'Quick baselines; uniform text such as logs.' },
+    sentence: { name: 'Sentence-based', ctl: ['n'], run: () => Core.chunkSentences(DOC, P.n),
+      how: 'Groups every N sentences into one chunk. Headings count as a sentence here.', pro: 'Never breaks a sentence.', con: 'Uneven sizes; blind to topic changes, so a chunk can span two sections.', use: 'Prose such as articles and emails.' },
+    para: { name: 'Paragraph / line', ctl: [], run: () => Core.chunkParagraphs(DOC),
+      how: 'Splits at the author’s own line breaks.', pro: 'Natural units of thought.', con: 'Every heading becomes a tiny chunk with almost no meaning on its own.', use: 'Well-written documents with medium-length paragraphs.' },
+    recursive: { name: 'Recursive', ctl: ['rsize'], run: () => Core.chunkRecursive(DOC, P.rsize),
+      how: 'Tries the biggest separator first (blank lines), then line breaks, then sentence ends, then spaces, only going finer when a piece is still over the limit.', pro: 'Keeps natural units where it can and caps the size. The usual default.', con: 'You still have to pick the size limit.', use: 'Almost anything: a strong first choice.' },
+    structure: { name: 'Structure-based', ctl: [], run: () => Core.chunkStructure(DOC),
+      how: 'Splits at headings (Markdown #, HTML tags, document sections). The heading stays with its text.', pro: 'Chunks match how the author organised the content; the heading is ready-made metadata.', con: 'Needs structured documents; long sections stay long.', use: 'Manuals, wikis, policies, Markdown, HTML, code.' },
+    semantic: { name: 'Semantic', ctl: ['th'], run: () => Core.chunkSemantic(DOC, P.th).chunks,
+      how: 'Embeds every sentence, measures how similar each one is to the next, and cuts where similarity drops below the threshold.', pro: 'Each chunk stays on one topic, even without headings.', con: 'Embeds every sentence (slower, costs more); the threshold needs tuning; uneven sizes.', use: 'Long unstructured text that drifts between topics, such as transcripts.' },
+  };
+  const CTL = {
+    size: ['chSize', 'Chunk size (characters)', 60, 600, 10], overlap: ['chOverlap', 'Overlap (characters)', 0, 300, 10],
+    n: ['chN', 'Sentences per chunk', 1, 5, 1], rsize: ['chRsize', 'Size limit (characters)', 80, 600, 10], th: ['chTh', 'Similarity threshold', 0, 1, 0.05],
+  };
+  let cur = 'fixed';
+  const seg = $('#chStrat');
+  seg.innerHTML = Object.entries(ST).map(([k, s]) => `<button data-k="${k}" aria-pressed="${k === cur}">${s.name}</button>`).join('');
+  seg.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.k; $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); params(); draw(); };
+  function params() {
+    $('#chParams').innerHTML = ST[cur].ctl.map((k) => { const [id, lab, mn, mx, st] = CTL[k]; return `<label class="rng"><span>${lab}: <b id="${id}V">${P[k]}</b></span><input type="range" id="${id}" min="${mn}" max="${k === 'overlap' ? Math.floor(P.size / 2) : mx}" step="${st}" value="${P[k]}" data-p="${k}"></label>`; }).join('');
+    $$('#chParams input').forEach((inp) => inp.addEventListener('input', () => {
+      P[inp.dataset.p] = +inp.value;
+      if (inp.dataset.p === 'size') { const o = $('#chOverlap'); o.max = Math.floor(P.size / 2); P.overlap = Math.min(P.overlap, +o.max); o.value = P.overlap; $('#chOverlapV').textContent = P.overlap; }
+      $('#' + inp.id + 'V').textContent = inp.value;
+      draw();
+    }));
+  }
+  function draw() {
+    const ch = ST[cur].run();
+    const pts = [...new Set([0, DOC.length, ...ch.flatMap((c) => [c.s, c.e])])].sort((a, b) => a - b);
+    const starts = new Map(ch.map((c, i) => [c.s, i]));
+    let html = '';
+    for (let j = 0; j < pts.length - 1; j++) {
+      const a = pts[j], b = pts[j + 1];
+      const cov = ch.map((c, i) => (c.s <= a && c.e >= b ? i : -1)).filter((i) => i >= 0);
+      const tag = starts.has(a) ? `<sup style="--c:${kc(starts.get(a))}">${starts.get(a) + 1}</sup>` : '';
+      const t = esc(DOC.slice(a, b));
+      if (!cov.length) html += tag + `<span class="gap">${t}</span>`;
+      else if (cov.length === 1) html += tag + `<mark style="--c:${kc(cov[0])}">${t}</mark>`;
+      else html += tag + `<mark class="ov" style="--c:${kc(cov[0])};--c2:${kc(cov[1])}">${t}</mark>`;
+    }
+    $('#chDoc').innerHTML = html;
+    const sz = ch.map((c) => c.e - c.s);
+    const w = /[A-Za-z0-9]/;
+    const mid = ch.filter((c) => (c.e < DOC.length && w.test(DOC[c.e - 1]) && w.test(DOC[c.e])) || (c.s > 0 && w.test(DOC[c.s - 1]) && w.test(DOC[c.s]))).length;
+    const ov = ch.slice(1).reduce((t, c, i) => t + Math.max(0, ch[i].e - c.s), 0);
+    $('#chStats').innerHTML = `<div><b>${ch.length}</b>chunks</div><div><b>${Math.round(sz.reduce((a, b) => a + b, 0) / sz.length)}</b>average characters</div><div><b>${Math.min(...sz)}–${Math.max(...sz)}</b>smallest–largest</div><div class="${mid ? 'warn' : ''}"><b>${mid}</b>cut mid-word</div><div><b>${ov}</b>overlapping characters</div>`;
+    const s = ST[cur];
+    $('#chWhy').innerHTML = `<h4 style="margin-top:0">${s.name}</h4><p style="margin:0 0 6px">${s.how}</p><div class="why"><div><b>Good</b>${s.pro}</div><div><b>Watch out</b>${s.con}</div><div><b>Use for</b>${s.use}</div></div>`;
+    $('#chList').innerHTML = ch.map((c, i) => `<div class="citem" style="--c:${kc(i)}"><small>Chunk ${i + 1} · ${c.e - c.s} characters · about ${Math.ceil((c.e - c.s) / 4)} tokens</small>${esc(DOC.slice(c.s, c.e))}</div>`).join('');
+    if (cur === 'semantic') {
+      const r = Core.chunkSemantic(DOC, P.th);
+      const t = (u) => DOC.slice(u.s, u.e).slice(0, 40);
+      $('#chSims').innerHTML = `<h4>Similarity between neighbouring sentences</h4><div class="sims">${r.sims.map((x, i) => `<i class="${x < P.th ? 'cut' : ''}" style="height:${Math.max(2, x * 100)}%" title="${esc(t(r.units[i]))} → ${esc(t(r.units[i + 1]))}: ${f2(x)}"></i>`).join('')}<span class="th" style="bottom:${P.th * 100}%"></span></div><p class="note">Each bar compares one sentence with the next. Red bars fall below the dashed threshold, so a new chunk starts there. Drag the threshold up and chunks get smaller.</p>`;
+    } else $('#chSims').innerHTML = '';
+  }
+  params(); draw();
+}
+
+// ---------- embeddings ----------
+function initEmbeddings() {
+  $('#embTok').innerHTML = ['I', 'feel', 'un', 'well', ',', 'can', 'I', 'take', 'a', 'day', 'off', '?'].map((t) => `<span class="tok">${t}</span>`).join('');
+  const cols = [[60, 4], [200, 5], [340, 5], [480, 3]];
+  let net = '';
+  cols.forEach(([x, n], ci) => {
+    const ys = Array.from({ length: n }, (_, k) => 45 + (k - (n - 1) / 2) * 17);
+    if (ci < cols.length - 1) { const [x2, n2] = cols[ci + 1]; const ys2 = Array.from({ length: n2 }, (_, k) => 45 + (k - (n2 - 1) / 2) * 17); ys.forEach((y) => ys2.forEach((y2) => { net += `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="var(--line)" stroke-width="1"/>`; })); }
+    ys.forEach((y) => { net += `<circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--k1)" stroke-width="2"/>`; });
+  });
+  $('#embNet').innerHTML = `<text x="0" y="49" font-size="13" fill="var(--mute)">tokens →</text>${net}<text x="510" y="49" font-size="13" fill="var(--mute)">→ vector</text>`;
+  const r = rng(7);
+  const vals = Array.from({ length: 12 }, () => (r() * 2 - 1) * 0.9);
+  $('#embCells').innerHTML = vals.map((v) => `<span style="background:color-mix(in srgb,${v > 0 ? 'var(--k1)' : 'var(--k0)'} ${Math.round(40 + Math.abs(v) * 60)}%,var(--k5))">${v.toFixed(2)}</span>`).join('') + '<span style="color:var(--mute);min-width:auto">… 372 more</span>';
+  stepper('embCtrl', 5, (i) => $$('#embStage .fade').forEach((el) => el.classList.toggle('on', +el.dataset.s <= i)));
+
+  // toy model bars
+  const presets = ['I feel unwell, can I take a day off?', 'Employees can take up to 12 days of paid medical leave per year.', 'My laptop crashed and I lost my password', 'Who pays for my hotel and dinner on a client trip?'];
+  $('#toyPresets').innerHTML = presets.map((p) => `<button>${esc(p)}</button>`).join('');
+  $('#toyPresets').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $('#toyIn').value = b.textContent; bars(); };
+  const bars = () => {
+    const v = unit(Core.embed($('#toyIn').value));
+    const any = v.some((x) => x > 0);
+    $('#toyBars').innerHTML = any ? DIMS.map((d, i) => `<div class="bar"><span>${d}</span><i style="width:${Math.max(0, v[i]) * 100}%"></i><em>${f2(v[i])}</em></div>`).join('') : '<p class="muted">None of these words are in the toy model’s small vocabulary, so the vector is all zeros. A real model knows tens of thousands of word pieces.</p>';
+  };
+  $('#toyIn').addEventListener('input', bars);
+  bars();
+
+  // meaning map
+  const svg = $('#mapSvg');
+  const names = ['money', 'pets', 'food & outdoors', 'health & leave', 'sport'];
+  const C = names.map((_, c) => { const p = Data.MAP.filter((m) => m[3] === c); return [p.reduce((t, m) => t + m[1], 0) / p.length, p.reduce((t, m) => t + m[2], 0) / p.length]; });
+  const colorOf = [2, 1, 3, 0, 4];
+  let q = Data.MAPQ[0].slice();
+  const draw = () => {
+    const near = Data.MAP.map((m) => [Math.hypot(m[1] - q[1], m[2] - q[2]), m]).sort((a, b) => a[0] - b[0]).slice(0, 3);
+    const lab = (x, y, t, cls = '') => `<text class="${cls}" x="${x > 560 ? x - 10 : x + 10}" y="${y + 4}" text-anchor="${x > 560 ? 'end' : 'start'}">${esc(t)}</text>`;
+    svg.innerHTML = C.map(([x, y], c) => `<circle cx="${x}" cy="${y}" r="105" fill="${kc(colorOf[c])}" opacity=".09"/><text x="${x}" y="${y - 82}" text-anchor="middle" font-size="14" font-weight="700" fill="${kc(colorOf[c])}">${names[c]}</text>`).join('') +
+      near.map(([, m]) => `<line x1="${q[1]}" y1="${q[2]}" x2="${m[1]}" y2="${m[2]}" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="6 5"/>`).join('') +
+      Data.MAP.map((m) => `<g class="pt"><circle cx="${m[1]}" cy="${m[2]}" r="6" fill="${kc(colorOf[m[3]])}"/>${lab(m[1], m[2], m[0])}</g>`).join('') +
+      `<g><path d="M${q[1]} ${q[2] - 12}l3.5 8 8.5 .8-6.5 5.6 2 8.4-7.5-4.4-7.5 4.4 2-8.4-6.5-5.6 8.5-.8z" fill="var(--acc)" stroke="var(--panel)" stroke-width="1.5"/>${lab(q[1] + 6, q[2] + 20, q[0], 'ql')}</g>`;
+    $('#mapNote').innerHTML = `<b>Nearest neighbours of “${esc(q[0])}”:</b> ${near.map(([, m]) => esc(m[0])).join(' · ')}. ${Data.MAPN[q[0]] || ''}`;
+  };
+  $('#mapQ').innerHTML = Data.MAPQ.map((m, i) => `<button aria-pressed="${i === 0}">${esc(m[0])}</button>`).join('');
+  $('#mapQ').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; q = Data.MAPQ[$$('#mapQ button').indexOf(b)].slice(); $$('#mapQ button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); };
+  svg.addEventListener('click', (e) => { const p = svgPoint(svg, e); q = ['your point', Math.round(p.x), Math.round(p.y)]; $$('#mapQ button').forEach((x) => x.setAttribute('aria-pressed', 'false')); draw(); });
+  draw();
+}
+
+// ---------- cosine similarity ----------
+function initCosine() {
+  const svg = $('#cosSvg');
+  const O = 220, S = 50, LIM = 4.2;
+  let A = [3, 1], B = [2.4, 2.2];
+  const P = [['Same direction, B 3× longer', [1.2, 0.6], [3.6, 1.8]], ['Close in meaning', [3, 1], [2.6, 2]], ['Right angle', [3, 0], [0, 2.6]], ['Opposite', [2, 1.5], [-2.4, -1.8]]];
+  $('#cosPresets').innerHTML = P.map((p) => `<button>${p[0]}</button>`).join('');
+  $('#cosPresets').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const p = P[$$('#cosPresets button').indexOf(b)]; A = p[1].slice(); B = p[2].slice(); $('#cosNorm').checked = false; draw(); };
+  const X = (v) => O + v[0] * S, Y = (v) => O - v[1] * S;
+  let grid = '';
+  for (let k = -4; k <= 4; k++) grid += `<line x1="${O + k * S}" y1="10" x2="${O + k * S}" y2="430" stroke="var(--line)" stroke-width="${k ? 1 : 2}"/><line x1="10" y1="${O + k * S}" x2="430" y2="${O + k * S}" stroke="var(--line)" stroke-width="${k ? 1 : 2}"/>`;
+  const read = $('#cosRead'), gauge = $('#cosGauge i'), verdict = $('#cosVerdict');
+  function draw() {
+    if ($('#cosNorm').checked) { A = unit(A); B = unit(B); }
+    const la = Core.norm(A), lb = Core.norm(B);
+    const zero = la < 0.05 || lb < 0.05;
+    const cos = Core.cosine(A, B);
+    const ang = zero ? null : Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+    const a1 = Math.atan2(A[1], A[0]), a2 = Math.atan2(B[1], B[0]);
+    let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    const R = 34, p1 = [O + R * Math.cos(a1), O - R * Math.sin(a1)], p2 = [O + R * Math.cos(a1 + d), O - R * Math.sin(a1 + d)];
+    const arc = zero ? '' : `<path d="M${p1[0]} ${p1[1]}A${R} ${R} 0 0 ${d > 0 ? 0 : 1} ${p2[0]} ${p2[1]}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+    const arrow = (v, c, n) => `<line x1="${O}" y1="${O}" x2="${X(v)}" y2="${Y(v)}" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle class="h" data-v="${n}" cx="${X(v)}" cy="${Y(v)}" r="22" fill="transparent" style="cursor:grab"/><circle cx="${X(v)}" cy="${Y(v)}" r="11" fill="${c}" stroke="var(--panel)" stroke-width="3" pointer-events="none"/><text x="${X(v) + 16}" y="${Y(v) - 14}" font-size="18" font-weight="800" fill="${c}" pointer-events="none">${n}</text>`;
+    svg.innerHTML = grid + `<circle cx="${O}" cy="${O}" r="${S}" fill="none" stroke="var(--mute)" stroke-dasharray="4 4"/>` + `<line x1="${X(A)}" y1="${Y(A)}" x2="${X(B)}" y2="${Y(B)}" stroke="var(--k2)" stroke-width="2.5" stroke-dasharray="5 4"/>` + arc + arrow(A, 'var(--acc)', 'A') + arrow(B, 'var(--blue)', 'B');
+    const eu = Core.euclid(A, B), dt = Core.dot(A, B);
+    read.innerHTML = `<div class="big"><b>${zero ? '—' : f2(cos)}</b>Cosine similarity</div><div><b>${zero ? '—' : Math.round(ang) + '°'}</b>Angle between</div><div><b>${f2(dt)}</b>Dot product</div><div><b style="color:var(--k2)">${f2(eu)}</b>Euclidean distance (dashed)</div><div class="sm"><b>A ${f2(la)}<br>B ${f2(lb)}</b>Arrow lengths</div>`;
+    gauge.style.left = zero ? '50%' : `${(cos + 1) * 50}%`;
+    let v = zero ? 'A zero-length arrow has no direction, so cosine similarity is undefined.' :
+      cos > 0.9 ? 'Nearly the same direction: very similar meaning.' : cos > 0.5 ? 'Pointing roughly the same way: related meaning.' : cos > -0.15 ? 'About 90° apart: unrelated.' : 'Pointing opposite ways: opposite meaning (rare for real text embeddings).';
+    if (!zero && cos > 0.98 && Math.abs(la - lb) > 1) v += ' Notice the lengths differ a lot, so the Euclidean distance is large, yet cosine is still 1: cosine ignores length.';
+    if ($('#cosNorm').checked && !zero) v += ` Both have length 1, so dot product (${f2(dt)}) equals cosine.`;
+    verdict.textContent = v;
+  }
+  let drag = null;
+  svg.addEventListener('pointerdown', (e) => { const h = e.target.closest('.h'); if (!h) return; drag = h.dataset.v; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const p = svgPoint(svg, e);
+    const v = [Math.max(-LIM, Math.min(LIM, (p.x - O) / S)), Math.max(-LIM, Math.min(LIM, (O - p.y) / S))];
+    if (drag === 'A') A = v; else B = v;
+    draw();
+  });
+  const end = () => { drag = null; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  $('#cosNorm').addEventListener('change', draw);
+  draw();
+}
+
+// ---------- vector DB: brute force vs IVF, metadata filters ----------
+function initIVF() {
+  const svg = $('#ivfSvg');
+  const r = rng(42);
+  const centers = [[140, 105], [330, 315], [500, 115], [700, 310], [810, 100], [130, 335]];
+  const depts = ['HR', 'HR', 'Finance', 'Finance', 'IT', 'IT'];
+  const gauss = () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+  const pts = [];
+  centers.forEach(([cx, cy], c) => {
+    for (let k = 0; k < 20; k++) pts.push({ x: Math.max(18, Math.min(882, cx + gauss() * 55)), y: Math.max(18, Math.min(412, cy + gauss() * 42)), d: r() < 0.25 ? depts[Math.floor(r() * 6)] : depts[c] });
+  });
+  const cent = centers.map((_, c) => { const p = pts.slice(c * 20, c * 20 + 20); return [p.reduce((t, q) => t + q.x, 0) / 20, p.reduce((t, q) => t + q.y, 0) / 20]; });
+  const near = (x, y) => cent.map((c, i) => [Math.hypot(c[0] - x, c[1] - y), i]).sort((a, b) => a[0] - b[0]).map((z) => z[1]);
+  pts.forEach((p) => { p.c = near(p.x, p.y)[0]; });
+  const st = { mode: 'ivf', np: 1, dept: '', when: 'pre', q: { x: 238, y: 222 } };
+  const segs = (id, opts, key) => {
+    const el = $('#' + id);
+    el.innerHTML = opts.map(([v, l]) => `<button data-v="${v}" aria-pressed="${st[key] === v}">${l}</button>`).join('');
+    el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; $$('button', el).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); };
+  };
+  segs('ivfMode', [['exact', 'Brute force (exact)'], ['ivf', 'IVF clusters (approximate)']], 'mode');
+  segs('ivfWhen', [['pre', 'Pre-filter'], ['post', 'Post-filter']], 'when');
+  $('#np').addEventListener('input', (e) => { st.np = +e.target.value; $('#npV').textContent = st.np; draw(); });
+  $('#ivfDept').addEventListener('change', (e) => { st.dept = e.target.value; draw(); });
+  svg.addEventListener('click', (e) => { const p = svgPoint(svg, e); st.q = { x: p.x, y: p.y }; draw(); });
+  const dist = (a) => Math.hypot(a.x - st.q.x, a.y - st.q.y);
+  function draw() {
+    const ok = (p) => !st.dept || p.d === st.dept;
+    const order = near(st.q.x, st.q.y);
+    const probed = st.mode === 'exact' ? order : order.slice(0, st.np);
+    let cand = pts.filter((p) => probed.includes(p.c));
+    if (st.dept && st.when === 'pre') cand = cand.filter(ok);
+    let res = cand.slice().sort((a, b) => dist(a) - dist(b)).slice(0, 3);
+    if (st.dept && st.when === 'post') res = res.filter(ok);
+    const truth = pts.filter(ok).sort((a, b) => dist(a) - dist(b)).slice(0, 3);
+    const found = truth.filter((t) => res.includes(t)).length;
+    const comps = (st.mode === 'ivf' ? cent.length : 0) + cand.length;
+    const missed = truth.filter((t) => !res.includes(t));
+    $('#np').disabled = st.mode === 'exact';
+    svg.innerHTML =
+      pts.map((p, i) => {
+        const on = st.mode === 'exact' || probed.includes(p.c);
+        const fill = kc(p.c);
+        const hollow = st.dept && !ok(p);
+        return `<circle class="${on ? 'ping' : ''}" style="animation-delay:${on ? (i % 40) * 12 : 0}ms" cx="${p.x}" cy="${p.y}" r="5.5" fill="${hollow ? 'var(--panel)' : fill}" stroke="${fill}" stroke-width="2" opacity="${on ? 1 : 0.22}"/>`;
+      }).join('') +
+      cent.map((c, i) => `<path d="M${c[0] - 9} ${c[1] - 9}l18 18m0 -18l-18 18" stroke="${kc(i)}" stroke-width="${st.mode === 'ivf' && probed.includes(i) ? 5 : 3}" opacity="${st.mode === 'ivf' ? 1 : 0.35}"/>`).join('') +
+      res.map((p) => `<line x1="${st.q.x}" y1="${st.q.y}" x2="${p.x}" y2="${p.y}" stroke="var(--ink)" stroke-width="2"/><circle cx="${p.x}" cy="${p.y}" r="9" fill="none" stroke="var(--ink)" stroke-width="3"/>`).join('') +
+      missed.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="13" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="4 3"/><text x="${p.x + 16}" y="${p.y + 4}" font-size="13" font-weight="700" fill="var(--acc)">missed</text>`).join('') +
+      `<path d="M${st.q.x} ${st.q.y - 15}l4.4 10 10.6 1-8.1 7 2.5 10.5-9.4-5.5-9.4 5.5 2.5-10.5-8.1-7 10.6-1z" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/>`;
+    $('#ivfRead').innerHTML = `<div class="big"><b>${comps}</b>comparisons (${pts.length} vectors stored${st.mode === 'ivf' ? ', incl. 6 centres' : ''})</div><div><b>${res.length} of 3</b>results returned</div><div><b>${truth.length ? Math.round(found / truth.length * 100) : 100}%</b>recall: true top-3 found</div>`;
+    const notes = [];
+    if (st.mode === 'exact') notes.push('Brute force compares the question with every stored vector, so it can never miss, but the work grows with every vector you add.');
+    else notes.push(`IVF compared the question with 6 cluster centres, then searched only ${st.np === 1 ? 'the nearest cluster' : `the nearest ${st.np} clusters`}.`);
+    if (missed.length && st.mode === 'ivf' && !(st.dept && st.when === 'post')) notes.push(`It missed ${missed.length} true neighbour${missed.length > 1 ? 's' : ''} sitting in a cluster it did not search. Raise nprobe to fix it, at the cost of more comparisons.`);
+    if (st.dept && st.when === 'post' && res.length < 3) notes.push(`Post-filter: the top 3 overall contained only ${res.length} ${st.dept} vector${res.length === 1 ? '' : 's'}, so you got fewer than 3 results. Switch to pre-filter.`);
+    if (st.dept && st.when === 'pre') notes.push(`Pre-filter: only ${st.dept} vectors (filled dots) were searched. Hollow dots belong to other departments.`);
+    $('#ivfNote').textContent = notes.join(' ');
+  }
+  draw();
+}
+
+// ---------- HNSW ----------
+function initHNSW() {
+  const svg = $('#hnswSvg');
+  const r = rng(5);
+  const P = Array.from({ length: 18 }, () => [r(), r()]);
+  const byU = P.map((p, i) => [p[0], i]).sort((a, b) => a[0] - b[0]).map((z) => z[1]);
+  const L2 = [byU[0], byU[9], byU[17]];
+  const L1 = [...L2, byU[3], byU[6], byU[12], byU[14]];
+  const layers = [byU, L1, L2];
+  const Y0 = [228, 124, 20];
+  const Q = [0.9, 0.78];
+  const xy = (u, v, L) => [70 + u * 360 + v * 60, Y0[L] + 15 + v * 55];
+  const d = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
+  const dq = (i) => Math.hypot(P[i][0] - Q[0], P[i][1] - Q[1]);
+  const nb = layers.map((ids) => {
+    const m = new Map(ids.map((i) => [i, new Set()]));
+    ids.forEach((i) => ids.filter((j) => j !== i).sort((a, b) => d(i, a) - d(i, b)).slice(0, 2).forEach((j) => { m.get(i).add(j); m.get(j).add(i); }));
+    return m;
+  });
+  let cur = L2[0];
+  const route = [];
+  for (let L = 2; L >= 0; L--) {
+    const path = [cur];
+    for (;;) {
+      const best = [...nb[L].get(cur)].sort((a, b) => dq(a) - dq(b))[0];
+      if (best === undefined || dq(best) >= dq(cur)) break;
+      cur = best; path.push(cur);
+    }
+    route.push({ L, path });
+  }
+  const p = (i, L) => xy(P[i][0], P[i][1], L);
+  const names = ['Layer 0 · every vector, short links', 'Layer 1 · fewer points', 'Layer 2 · few points, long jumps'];
+  const base = [0, 1, 2].map((L) => {
+    const c = [[-0.05, -0.12], [1.05, -0.12], [1.05, 1.12], [-0.05, 1.12]].map(([u, v]) => xy(u, v, L).join(',')).join(' ');
+    let s = `<polygon points="${c}" fill="var(--sunk)" stroke="var(--line)" stroke-width="1.5"/><text x="512" y="${Y0[L] + 6}" text-anchor="end" font-size="13" font-weight="600" fill="var(--mute)">${names[L]}</text>`;
+    nb[L].forEach((set, i) => set.forEach((j) => { if (i < j) { const [a, b] = [p(i, L), p(j, L)]; s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--line)" stroke-width="2"/>`; } }));
+    layers[L].forEach((i) => { const [x, y] = p(i, L); s += `<circle cx="${x}" cy="${y}" r="5" fill="var(--k1)"/>`; });
+    return s;
+  }).join('');
+  const [qx, qy] = xy(Q[0], Q[1], 0);
+  const notes = [
+    'Three layers of the same vectors. The top layer keeps only a few, linked by long jumps; the bottom layer holds every vector.',
+    'Search starts at a fixed entry point on the top layer and hops to whichever neighbour is closer to the question (★), until no neighbour is closer.',
+    'Drop down one layer at the same point and keep hopping, now with shorter, more precise links.',
+    'On the bottom layer the last few short hops reach the nearest neighbour. Only a handful of vectors were visited, not all 18.',
+  ];
+  stepper('hnswCtrl', 4, (i) => {
+    let s = base + `<path d="M${qx} ${qy - 11}l3.2 7.4 7.8.7-5.9 5.1 1.8 7.7-6.9-4-6.9 4 1.8-7.7-5.9-5.1 7.8-.7z" fill="var(--acc)"/>`;
+    route.slice(0, i).forEach(({ L, path }, k) => {
+      const pts = path.map((j) => p(j, L));
+      if (pts.length > 1) s += `<polyline points="${pts.map((z) => z.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+      pts.forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="7" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/>`; });
+      const last = path[path.length - 1];
+      if (k < i - 1 && L > 0) { const [x1, y1] = p(last, L), [x2, y2] = p(last, L - 1); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="5 4"/>`; }
+    });
+    if (i === 3) { const [x, y] = p(cur, 0); s += `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="var(--ok)" stroke-width="3"/>`; }
+    svg.innerHTML = s;
+    $('#hnswNote').textContent = notes[i];
+  });
+}
+
+// ---------- keyword vs semantic vs hybrid ----------
+function initSearch() {
+  const sq = $('#sq'), al = $('#alpha'), tk = $('#topk');
+  $('#sPresets').innerHTML = Data.SEARCH_PRESETS.map((p) => `<button>${esc(p[0])}</button>`).join('');
+  $('#sPresets').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sq.value = b.textContent; draw(); };
+  const mark = (t, h) => t.split(/([A-Za-z0-9][A-Za-z0-9'-]*[A-Za-z0-9]|[A-Za-z0-9])/).map((p, i) => (i % 2 && h.includes(p.toLowerCase()) ? `<mark>${esc(p)}</mark>` : esc(p))).join('');
+  function draw() {
+    const q = sq.value, a = +al.value / 100, k = +tk.value;
+    $('#aV').textContent = a === 0 ? 'keyword only' : a === 1 ? 'semantic only' : `${Math.round((1 - a) * 100)}% keyword + ${Math.round(a * 100)}% semantic`;
+    $('#kV').textContent = k;
+    const pre = Data.SEARCH_PRESETS.find((p) => p[0].toLowerCase() === q.trim().toLowerCase());
+    const gold = pre ? pre[1] : null;
+    const kw = Core.bm25(q, CORPUS), ks = kw.map((x) => x.score), sem = Core.semanticScores(q, CORPUS), hy = Core.hybrid(ks, sem, a);
+    const col = (title, sc, fmt, hl, c) => {
+      const mx = Math.max(...sc) || 1;
+      return `<div><h4>${title}</h4>${Core.ranks(sc).slice(0, 6).map((i, r) => `<div class="hit ${r < k && sc[i] > 0 ? 'top' : ''} ${CORPUS[i].id === gold ? 'gold' : ''}"><small>#${r + 1} · ${CORPUS[i].sec}</small><div>${hl ? mark(CORPUS[i].text, kw[i].hits) : esc(CORPUS[i].text)}</div><div class="sc"><i style="width:${sc[i] / mx * 100}%;--c:${c}"></i><em>${sc[i] > 0 ? fmt(sc[i]) : 'no match'}</em></div></div>`).join('')}</div>`;
+    };
+    $('#sRes').innerHTML = col('Keyword (BM25)', ks, f2, true, 'var(--k2)') + col('Semantic (embeddings)', sem, f2, false, 'var(--k1)') + col('Hybrid', hy, f2, false, 'var(--acc)');
+    $('#sNote').innerHTML = pre ? `<b>What to notice.</b> ${pre[2]}` : ks.every((x) => x === 0) && sem.every((x) => x === 0) ? 'None of these words appear in the handbook or in the toy model’s vocabulary, so every score is zero. Try a preset.' : ks.every((x) => x === 0) ? '<b>What to notice.</b> No exact word overlap, so keyword search has nothing to go on; only meaning can help.' : '<b>What to notice.</b> Compare the three columns. Where do keyword and semantic disagree, and which one does hybrid side with?';
+  }
+  [sq, al, tk].forEach((x) => x.addEventListener('input', draw));
+  draw();
+}
+
+// ---------- bi-encoder vs cross-encoder diagram ----------
+function initEncoders() {
+  const box = (x, y, w, h, t, fill = 'var(--panel)') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${fill}" stroke="var(--ink)" stroke-width="2"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${t}</text>`;
+  const ar = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="2" marker-end="url(#ea)"/>`;
+  const bars = (x, y, c) => [8, 14, 5, 11, 16, 7].map((h, i) => `<rect x="${x + i * 5}" y="${y - h / 2}" width="3.5" height="${h}" fill="${c}"/>`).join('');
+  const t = (x, y, s, c = 'var(--mute)', w = 600) => `<text x="${x}" y="${y}" font-size="13" font-weight="${w}" fill="${c}">${s}</text>`;
+  $('#encSvg').innerHTML = `<defs><marker id="ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+    ${t(8, 18, 'Bi-encoder · stage-1 retriever (fast)', 'var(--k1)', 800)}
+    ${box(8, 30, 110, 34, 'Question')}${box(8, 84, 110, 34, 'Chunk')}
+    ${ar(118, 47, 152, 47)}${ar(118, 101, 152, 101)}
+    ${box(154, 30, 100, 34, 'Encoder', 'var(--sunk)')}${box(154, 84, 100, 34, 'Encoder', 'var(--sunk)')}
+    ${ar(254, 47, 284, 47)}${ar(254, 101, 284, 101)}
+    ${bars(290, 47, 'var(--acc)')}${bars(290, 101, 'var(--k1)')}
+    ${ar(322, 47, 372, 70)}${ar(322, 101, 372, 80)}
+    <circle cx="400" cy="75" r="26" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/><text x="400" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">cosine</text>
+    ${ar(426, 75, 452, 75)}${t(456, 80, '0.85', 'var(--ink)', 800)}
+    ${t(8, 138, 'Chunk vectors are computed once, at indexing time.')}
+    <line x1="8" y1="156" x2="512" y2="156" stroke="var(--line)" stroke-width="1.5"/>
+    ${t(8, 180, 'Cross-encoder · re-ranker (accurate, slower)', 'var(--acc)', 800)}
+    <rect x="8" y="194" width="170" height="64" rx="9" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>
+    <rect x="18" y="204" width="150" height="18" rx="4" fill="var(--acc)" opacity=".25"/><text x="93" y="218" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">Question</text>
+    <rect x="18" y="230" width="150" height="18" rx="4" fill="var(--k1)" opacity=".25"/><text x="93" y="244" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">+ Chunk, together</text>
+    ${ar(178, 226, 214, 226)}
+    <rect x="216" y="194" width="140" height="64" rx="9" fill="var(--sunk)" stroke="var(--ink)" stroke-width="2"/>
+    <path d="M236 212L336 242M236 242L336 212M236 227H336" stroke="var(--line)" stroke-width="2"/>
+    <text x="286" y="231" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Cross-encoder</text>
+    ${ar(356, 226, 392, 226)}
+    <rect x="394" y="210" width="118" height="32" rx="16" fill="var(--ok)"/><text x="453" y="231" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">relevance 0.94</text>
+    ${t(8, 284, 'Runs once per (question, chunk) pair, at question time.')}`;
+}
+
+// ---------- hybrid with RRF ----------
+function initRRF() {
+  let qi = 0, s = null;
+  $('#rrfQ').innerHTML = Data.RRF_QS.map((q, i) => `<button aria-pressed="${i === 0}">${esc(q[0])}</button>`).join('');
+  $('#rrfQ').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; qi = $$('#rrfQ button').indexOf(b); $$('#rrfQ button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); s.go(s.i); };
+  const notes = [
+    'Two ranked lists for the same question: keyword (BM25) on the left, semantic on the right. Their raw scores are on completely different scales.',
+    'Each list hands out points by position only: 1st place gets 1/61, 2nd gets 1/62, and so on. The raw scores are thrown away.',
+    'Add each chunk’s points from both lists. A chunk missing from a list simply gets nothing from it. Sorted by total.',
+  ];
+  s = stepper('rrfCtrl', 4, (i) => {
+    const [q, gold, note] = Data.RRF_QS[qi];
+    const kw = Core.bm25(q, CORPUS).map((x) => x.score), sem = Core.semanticScores(q, CORPUS);
+    const kr = Core.ranks(kw).filter((j) => kw[j] > 0).slice(0, 5), sr = Core.ranks(sem).filter((j) => sem[j] > 0).slice(0, 5);
+    const f = Core.rrf([kr, sr], 60, CORPUS.length), fr = Core.ranks(f).filter((j) => f[j] > 0).slice(0, 5);
+    const pts = (r) => `1/${61 + r} = ${(1 / (61 + r)).toFixed(4)}`;
+    const row = (j, r, extra, cls = '') => `<div class="rrow ${cls}"><b>#${r + 1}</b>${esc(CORPUS[j].text)}<span class="pts">${extra}</span></div>`;
+    const g = (j) => (i >= 3 && CORPUS[j].id === gold ? 'gold' : '');
+    const part = (list, j) => { const r = list.indexOf(j); return r < 0 ? '0' : (1 / (61 + r)).toFixed(4); };
+    $('#rrfStage').innerHTML = `
+      <div><h4>Keyword list</h4>${kr.length ? kr.map((j, r) => row(j, r, i === 0 ? `BM25 score ${f2(kw[j])}` : pts(r), g(j))).join('') : '<p class="muted">No keyword matches.</p>'}</div>
+      <div><h4>Semantic list</h4>${sr.map((j, r) => row(j, r, i === 0 ? `cosine ${f2(sem[j])}` : pts(r), g(j))).join('')}</div>
+      <div><h4>Fused (RRF)</h4>${i < 2 ? '<div class="rrow wait">Waiting for points…</div>' : fr.map((j, r) => row(j, r, `${part(kr, j)} + ${part(sr, j)} = ${f[j].toFixed(4)}`, (i >= 3 && r < 3 ? 'top ' : '') + g(j))).join('')}</div>`;
+    $('#rrfNote').innerHTML = i < 3 ? notes[i] : `<b>Result.</b> ${note} The green outline marks the chunk that truly answers the question.`;
+  });
+}
+
+// ---------- re-ranking ----------
+function initRerank() {
+  const q = 'Can I carry over my sick days?';
+  const sem = Core.semanticScores(q, CORPUS);
+  const cand = Core.ranks(sem).slice(0, 6);
+  const cross = (j) => Data.CROSS[CORPUS[j].id] ?? 0.01;
+  const byCross = cand.slice().sort((a, b) => cross(b) - cross(a));
+  const st = $('#rrStage');
+  st.innerHTML = '<div class="rh"><span>Candidate chunk</span><span style="text-align:right">Stage 1</span><span style="text-align:right">Re-ranker</span></div><div class="rl"></div>';
+  const list = $('.rl', st);
+  const rows = new Map(cand.map((j) => {
+    const el = document.createElement('div');
+    el.className = 'rw';
+    el.innerHTML = `<div><small></small>${esc(CORPUS[j].text)}</div><em>${f2(sem[j])}</em><em class="cs">${f2(cross(j))}</em>`;
+    list.appendChild(el);
+    return [j, el];
+  }));
+  const place = (order, anim) => {
+    const first = new Map([...rows].map(([j, el]) => [j, el.getBoundingClientRect().top]));
+    order.forEach((j) => list.appendChild(rows.get(j)));
+    if (!anim || reduce) return;
+    order.forEach((j) => {
+      const el = rows.get(j), dy = first.get(j) - el.getBoundingClientRect().top;
+      if (!dy) return;
+      el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 800, easing: 'ease' });
+    });
+  };
+  const notes = [
+    'Stage 1, the fast bi-encoder search, returns six candidates. The general medical-leave chunk comes first: right topic, but it does not answer the question. The chunk that does is only 2nd.',
+    'Stage 2: the cross-encoder reads the question and each candidate <i>together</i>, one pair at a time, and gives each pair a relevance score.',
+    'Re-sorted by the re-ranker’s score. “Medical leave cannot be carried over.” jumps to the top. The annual-leave carry-over chunk sinks: similar words, wrong kind of leave.',
+    'Only the top 3 go into the prompt, with the actual answer first. The prompt is shorter, cheaper and safe from lost-in-the-middle.',
+  ];
+  let last = -1;
+  stepper('rrCtrl', 4, (i) => {
+    const order = i >= 2 ? byCross : cand;
+    place(order, last >= 0 && (i >= 2) !== (last >= 2));
+    last = i;
+    rows.forEach((el, j) => {
+      const pos = order.indexOf(j);
+      $('.cs', el).style.opacity = i >= 1 ? 1 : 0;
+      el.classList.toggle('keep', i >= 3 && pos < 3);
+      el.classList.toggle('drop', i >= 3 && pos >= 3);
+      $('small', el).textContent = i >= 3 ? (pos < 3 ? 'sent to the LLM' : 'dropped') : `rank ${pos + 1}`;
+    });
+    $('#rrNote').innerHTML = notes[i];
+  });
+}
+
+// ---------- re-indexing ----------
+function initReindex() {
+  const notes = [
+    'Index and documents agree. The bot answers 12 days, correctly, with a citation.',
+    'HR edits the handbook: medical leave goes from 12 to 15 days. Nothing told the index, so the bot still says 12, and the citation makes the wrong answer look trustworthy.',
+    'A re-indexing job compares each file’s fingerprint (content hash) with the one stored at indexing time. Only handbook.md changed; the other files are skipped, which saves embedding cost.',
+    'Delete every chunk whose metadata says doc_id = handbook.md. Skip this and old and new versions would both be searchable and could contradict each other.',
+    'Re-load, re-chunk and re-embed only handbook.md, then upsert the new chunks (insert, or update if the id exists) with the new hash.',
+    'The index matches the documents again and the bot answers 15 days. Had you changed the embedding model or the chunking instead, every document would need this: a full re-index.',
+  ];
+  stepper('riCtrl', 6, (i) => {
+    const v2 = i >= 1;
+    const docs = [['handbook.md', v2 ? '7c2e' : 'a91f', true], ['expenses-policy.pdf', '33b0', false], ['it-faq.html', 'e4d1', false]];
+    const docRows = docs.map(([n, h, ch]) => `<div class="rirow ${ch && v2 ? 'chg' : ''}"><span><b>${n}</b><br><span class="small muted">hash ${h}</span>${ch ? `<br><span class="small">Medical leave: up to <b style="color:${v2 ? 'var(--acc)' : 'inherit'}">${v2 ? 15 : 12} days</b> per year</span>` : ''}</span>${i >= 2 && i < 5 ? (ch ? '<span class="tag bad">changed</span>' : '<span class="tag">unchanged · skip</span>') : ''}</div>`).join('');
+    const old = [['handbook.md #1', 'Annual leave: 24 days a year…', 'h'], ['handbook.md #2', 'Medical leave: up to 12 days…', 'h'], ['expenses-policy.pdf #1', 'Travel expenses repaid in 30 days…', ''], ['it-faq.html #1', 'Laptop broken? Raise a ticket…', '']];
+    const fresh = [['handbook.md #1', 'Annual leave: 24 days a year…'], ['handbook.md #2', 'Medical leave: up to 15 days…']];
+    const idx = old.filter((o) => !(i >= 5 && o[2])).map(([id, t, h]) => `<div class="rirow ${h && i >= 3 ? 'del' : ''} ${h && i === 2 ? 'chg' : ''}"><span><b>${id}</b><br><span class="small">${t}</span></span><span class="tag ${h && v2 && i < 3 ? 'bad' : ''}">${h ? (i >= 3 ? 'deleted' : v2 ? 'v1 · stale' : 'v1') : 'v1'}</span></div>`).join('') +
+      (i >= 4 ? fresh.map(([id, t]) => `<div class="rirow new"><span><b>${id}</b><br><span class="small">${t}</span></span><span class="tag ok">v2 · new</span></div>`).join('') : '');
+    const good = i === 0 || i === 5;
+    const ans = `<div class="bub ${good ? 'good' : 'bad'}">You get up to <b>${i === 5 ? 15 : 12} days</b> of paid medical leave per year. [handbook.md]</div><p class="verdict ${good ? 'good' : 'bad'}">${good ? 'Correct' : 'Out of date: the handbook now says 15'}</p>`;
+    $('#riStage').innerHTML = `<div class="ri"><h4>Source documents</h4>${docRows}</div><div class="ri"><h4>Vector index</h4>${idx}</div><div class="ri"><h4>Bot</h4><p class="small muted" style="margin:0 0 6px">How many days of medical leave do I get?</p>${ans}</div>`;
+    $('#riNote').textContent = notes[i];
+  });
+}
+
+// ---------- prompt assembly + budget ----------
+function initPrompt() {
+  const sem = Core.semanticScores(PQ, CORPUS);
+  const top = Core.ranks(sem).slice(0, 3).map((i) => CORPUS[i]);
+  const sys = 'SYSTEM: You are Brightleaf’s HR assistant. Answer ONLY from the context below.\nIf the answer is not in the context, say "I don’t know". Cite sources as [n].';
+  const ctx = 'CONTEXT:\n' + top.map((c, i) => `[${i + 1}] (Handbook › ${c.sec}) ${c.text}`).join('\n');
+  const qq = `QUESTION: ${PQ}`;
+  const ans = 'You get up to 12 days of paid medical leave per year [1]. If you are off for more than three days in a row, you need a doctor’s certificate [2].';
+  const notes = [
+    ['The template', 'A fixed template with instructions and empty slots. The instructions set the rules: use only the context, admit when you don’t know, cite sources.'],
+    ['Insert the retrieved chunks', 'The top-k chunks are pasted in, each numbered and labelled with its source, so the model can cite [1], [2], [3].'],
+    ['Insert the question', 'The user’s question goes in last, right before the model starts writing.'],
+    ['The LLM answers', 'The model reads everything and writes an answer citing [1] and [2]. It ignores [3] (annual leave) because it is not relevant. Every claim can be traced to a numbered source.'],
+  ];
+  stepper('prmCtrl', 4, (i) => {
+    $('#prm').innerHTML = `<span class="slot sys">${esc(sys)}</span><span class="slot ctx ${i >= 1 ? '' : 'off'}">${esc(i >= 1 ? ctx : 'CONTEXT:\n{retrieved chunks go here}')}</span><span class="slot qq ${i >= 2 ? '' : 'off'}">${esc(i >= 2 ? qq : 'QUESTION: {user question}')}</span><span class="slot ans ${i >= 3 ? '' : 'off'}">${i >= 3 ? '<b>LLM answer:</b> ' + esc(ans) : '{the LLM writes here}'}</span>`;
+    $('#prmText').innerHTML = `<h3 style="margin-top:0">${notes[i][0]}</h3><p>${notes[i][1]}</p>`;
+  });
+  const bk = $('#bk'), bs = $('#bs'), bw = $('#bw');
+  const upd = () => {
+    const k = +bk.value, s = +bs.value, W = +bw.value;
+    $('#bkV').textContent = k; $('#bsV').textContent = s;
+    const used = k * s + 1350, total = Math.max(W, used);
+    const parts = [[300, 'var(--k5)', 'instructions'], [k * s, 'var(--k1)', `${k} chunks`], [50, 'var(--k2)', 'question'], [1000, 'var(--ok)', 'answer']];
+    $('#bBar').innerHTML = parts.map(([v, c, l]) => `<i style="width:${v / total * 100}%;background:${c}" title="${l}: ${v}">${v / total > 0.09 ? l : ''}</i>`).join('') +
+      (used < W ? `<i style="width:${(W - used) / total * 100}%;background:var(--sunk);color:var(--mute)">${(W - used) / total > 0.08 ? 'free' : ''}</i>` : '') +
+      (used > W ? `<span class="lim" style="left:${W / total * 100}%"></span>` : '');
+    const fit = Math.max(0, Math.floor((W - 1350) / s));
+    const n = $('#bNote');
+    n.style.color = used > W ? 'var(--acc)' : '';
+    n.textContent = used <= W ? `Uses ${used.toLocaleString()} of ${W.toLocaleString()} tokens. Room for up to ${fit} chunks of this size.` : `Over the limit by ${(used - W).toLocaleString()} tokens: the request would fail or be cut off. Send fewer or smaller chunks, or use a bigger window. At most ${fit} chunks of this size fit.`;
+  };
+  [bk, bs, bw].forEach((x) => x.addEventListener('input', upd));
+  upd();
+}
+
+// ---------- quiz ----------
+const QZ = { ans: {} };
+function initQuiz(saved) {
+  const KEY = 'rag-quiz-v1';
+  try { QZ.ans = saved || JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { QZ.ans = saved || {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(QZ.ans)); } catch { /* storage unavailable: answers last for this visit only */ } };
+  let topic = 'all';
+  const Q = Data.QUIZ;
+  const used = Object.keys(Data.TOPICS).filter((t) => Q.some((q) => q.t === t));
+  $('#qFilter').innerHTML = `<button data-t="all" aria-pressed="true">All (${Q.length})</button>` + used.map((t) => `<button data-t="${t}" aria-pressed="false">${Data.TOPICS[t]} (${Q.filter((q) => q.t === t).length})</button>`).join('');
+  $('#qFilter').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; topic = b.dataset.t; $$('#qFilter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); list(); };
+  const card = (q, i) => {
+    const a = QZ.ans[i], done = typeof a === 'number', shown = done || a === 'r';
+    const L = (j) => String.fromCharCode(65 + j);
+    return `<h4><small>${Data.TOPICS[q.t]} · Question ${i + 1}</small>${q.q}</h4><div class="opts">${q.o.map((o, j) => `<button data-j="${j}" class="${shown && j === q.a ? 'right' : ''} ${done && j === a && a !== q.a ? 'wrong' : ''}">${L(j)}. ${o}</button>`).join('')}</div>` +
+      (shown ? '' : '<button class="rev">Show answer</button>') +
+      `<div class="x" ${shown ? '' : 'hidden'}><b>${done ? (a === q.a ? 'Correct.' : `Not quite. The answer is ${L(q.a)}.`) : `Answer: ${L(q.a)}.`}</b> ${q.x}</div>`;
+  };
+  const score = () => {
+    const nums = Object.entries(QZ.ans).filter(([, v]) => typeof v === 'number');
+    const right = nums.filter(([i, v]) => Q[i] && Q[i].a === v).length;
+    $('#qScore').innerHTML = `<div><b>${right}</b> correct</div><div><b>${nums.length}</b> of ${Q.length} answered</div>`;
+  };
+  function list() {
+    $('#qList').innerHTML = Q.map((q, i) => [q, i]).filter(([q]) => topic === 'all' || q.t === topic).map(([q, i]) => `<div class="q" data-i="${i}">${card(q, i)}</div>`).join('');
+    score();
+  }
+  $('#qList').onclick = (e) => {
+    const box = e.target.closest('.q'); if (!box) return;
+    const i = +box.dataset.i;
+    const opt = e.target.closest('.opts button');
+    if (opt && typeof QZ.ans[i] !== 'number') QZ.ans[i] = +opt.dataset.j;
+    else if (e.target.closest('.rev')) QZ.ans[i] = 'r';
+    else return;
+    save();
+    box.innerHTML = card(Q[i], i);
+    score();
+  };
+  $('#qReset').onclick = () => { QZ.ans = {}; save(); list(); };
+  list();
+}
+
+// ---------- glossary ----------
+function initGlossary() {
+  const draw = () => {
+    const f = $('#glQ').value.trim().toLowerCase();
+    const items = Data.GLOSS.filter(([t, d]) => !f || t.toLowerCase().includes(f) || d.toLowerCase().includes(f));
+    $('#gl').innerHTML = items.length ? items.map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('') : '<p class="muted">No matching term.</p>';
+  };
+  $('#glQ').addEventListener('input', draw);
+  draw();
+}
+
+// ---------- side navigation highlight ----------
+function initNav() {
+  const links = new Map($$('#toc a').map((a) => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    links.forEach((a) => a.classList.remove('on'));
+    const a = links.get(e.target.id);
+    if (a) { a.classList.add('on'); const t = $('#toc'); if (innerWidth < 1000) t.scrollLeft = a.offsetLeft - 16; }
+  }), { rootMargin: '-35% 0px -60% 0px' });
+  $$('main section[id]').forEach((s) => io.observe(s));
+}
+
+// ---------- boot ----------
+function start(data) {
+  const parts = [initHero, initPipeline, initChunking, initEmbeddings, initCosine, initIVF, initHNSW, initSearch, initEncoders, initRRF, initRerank, initReindex, initPrompt, () => initQuiz(data && data.quiz), initGlossary, initNav];
+  const errs = [];
+  for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }
+  document.documentElement.dataset.errors = errs.join(' | ');
+  window.claude?.hot?.snapshot?.(() => ({ quiz: QZ.ans }));
+}
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+
+}
+</script>
+</body>
+</html>
