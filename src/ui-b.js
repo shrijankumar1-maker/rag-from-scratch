@@ -408,7 +408,7 @@ function initTriad() {
 // ---------- quiz ----------
 const QZ = { ans: {} };
 function initQuiz(saved) {
-  const KEY = 'rag-quiz-v1';
+  const KEY = 'rag-quiz-v2'; // v2: options reshuffled, so v1 answers no longer apply
   try { QZ.ans = saved || JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { QZ.ans = saved || {}; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(QZ.ans)); } catch { /* storage unavailable: answers last for this visit only */ } };
   let topic = 'all';
