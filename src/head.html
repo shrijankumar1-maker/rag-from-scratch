@@ -289,6 +289,11 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
 .tabs a[aria-selected=true]{opacity:1;background:#ff6b4e;color:#141210}
 .pane[hidden]{display:none!important}
 @media(max-width:700px){.tb-brand{display:none}.tabs a{padding:8px 11px;font-size:14px}}
+.themesw{margin-left:auto;flex:none;display:flex;gap:2px;padding:3px;border-radius:999px;border:1px solid rgba(236,232,226,.25)}
+.themesw button{min-height:34px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:#ece8e2;font-weight:700;font-size:14px;opacity:.7}
+.themesw button:hover{opacity:1}
+.themesw button[aria-pressed=true]{opacity:1;background:#ece8e2;color:#141210}
+@media(max-width:700px){.themesw button{padding:4px 10px;min-width:36px}.themesw button span{display:none}}
 @media(min-width:1000px){.toc{top:var(--tabh);height:calc(100vh - var(--tabh))}}
 
 /* ===== shared pieces for the Agents and Evaluation tabs ===== */
@@ -343,4 +348,5 @@ pre.code .k{color:var(--acc);font-weight:700}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>/* apply the saved Light/Dark choice before the page paints */try{const t=localStorage.getItem('guide-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>

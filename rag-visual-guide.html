@@ -289,6 +289,11 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
 .tabs a[aria-selected=true]{opacity:1;background:#ff6b4e;color:#141210}
 .pane[hidden]{display:none!important}
 @media(max-width:700px){.tb-brand{display:none}.tabs a{padding:8px 11px;font-size:14px}}
+.themesw{margin-left:auto;flex:none;display:flex;gap:2px;padding:3px;border-radius:999px;border:1px solid rgba(236,232,226,.25)}
+.themesw button{min-height:34px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:#ece8e2;font-weight:700;font-size:14px;opacity:.7}
+.themesw button:hover{opacity:1}
+.themesw button[aria-pressed=true]{opacity:1;background:#ece8e2;color:#141210}
+@media(max-width:700px){.themesw button{padding:4px 10px;min-width:36px}.themesw button span{display:none}}
 @media(min-width:1000px){.toc{top:var(--tabh);height:calc(100vh - var(--tabh))}}
 
 /* ===== shared pieces for the Agents and Evaluation tabs ===== */
@@ -343,6 +348,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>/* apply the saved Light/Dark choice before the page paints */try{const t=localStorage.getItem('guide-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header class="tabbar" id="tabbar">
@@ -352,6 +358,10 @@ pre.code .k{color:var(--acc);font-weight:700}
     <a href="#ag-intro" data-tab="agents" aria-selected="false">Agents &amp; tool calling</a>
     <a href="#ev-intro" data-tab="evals" aria-selected="false">Evaluating LLM output</a>
   </nav>
+  <div class="themesw" id="themeSw" role="group" aria-label="Colour theme">
+    <button type="button" data-theme-pick="light" aria-pressed="false" aria-label="Light mode">☀<span> Light</span></button>
+    <button type="button" data-theme-pick="dark" aria-pressed="false" aria-label="Dark mode">☾<span> Dark</span></button>
+  </div>
 </header>
 <div class="app pane" data-tab="rag" id="pane-rag">
 <nav class="toc" aria-label="RAG chapters">
@@ -3416,18 +3426,29 @@ function initTabs() {
     scrollTo({ top: where[t] || 0, behavior: 'instant' });
   }));
   // A link to any section (#ag-mcp, #ev-ragas, ...) opens the tab that holds it.
-  const fromHash = () => {
+  const fromHash = (firstLoad) => {
     const id = decodeURIComponent(location.hash.slice(1));
     const target = id && document.getElementById(id);
     const pane = target && target.closest('.pane');
-    if (!pane) return false;
-    if (pane.dataset.tab !== cur) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
-    target.scrollIntoView();
-    return true;
+    if (!pane) return null;
+    const switched = pane.dataset.tab !== cur;
+    if (switched) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
+    // Glide within a tab; jump when the tab changed or the page is just opening.
+    target.scrollIntoView({ behavior: switched || firstLoad === true ? 'instant' : 'smooth' });
+    return target;
   };
-  addEventListener('hashchange', fromHash);
+  addEventListener('hashchange', () => fromHash(false));
   show('rag');
-  fromHash();
+  const target = fromHash(true);
+  if (target) {
+    // Fonts and demos change heights while the page opens, so check the
+    // position again, unless the reader has already started scrolling.
+    let moved = false;
+    ['wheel', 'touchstart', 'keydown'].forEach((ev) => addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+    const again = () => { if (!moved) target.scrollIntoView({ behavior: 'instant' }); };
+    document.fonts?.ready.then(again);
+    setTimeout(again, 500);
+  }
 }
 
 // ================= Tab 2: Agents & tool calling =================
@@ -4052,6 +4073,23 @@ function initCycle() {
   });
 }
 
+// ---------- Light / Dark switch in the top bar ----------
+function initTheme() {
+  const root = document.documentElement;
+  const sys = matchMedia('(prefers-color-scheme: dark)');
+  const btns = [...document.querySelectorAll('[data-theme-pick]')];
+  // With no saved choice, the page follows the computer's setting.
+  const current = () => root.dataset.theme || (sys.matches ? 'dark' : 'light');
+  const paint = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themePick === current())));
+  btns.forEach((b) => b.addEventListener('click', () => {
+    root.dataset.theme = b.dataset.themePick;
+    try { localStorage.setItem('guide-theme', b.dataset.themePick); } catch (e) { /* storage blocked: still switches */ }
+    paint();
+  }));
+  sys.addEventListener('change', paint);
+  paint();
+}
+
 // ---------- boot: start every demo on all three tabs ----------
 function start(data) {
   const d = data || {};
@@ -4069,7 +4107,7 @@ function start(data) {
     () => initGlossary('glQ', 'gl', Data.GLOSS),
     () => initGlossary('agGlQ', 'agGl', Data2.AG_GLOSS),
     () => initGlossary('evGlQ', 'evGl', Data2.EV_GLOSS),
-    initNav, initTabs,
+    initNav, initTabs, initTheme,
   ];
   const errs = [];
   for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }

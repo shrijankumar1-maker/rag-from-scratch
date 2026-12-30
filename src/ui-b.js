@@ -494,16 +494,27 @@ function initTabs() {
     scrollTo({ top: where[t] || 0, behavior: 'instant' });
   }));
   // A link to any section (#ag-mcp, #ev-ragas, ...) opens the tab that holds it.
-  const fromHash = () => {
+  const fromHash = (firstLoad) => {
     const id = decodeURIComponent(location.hash.slice(1));
     const target = id && document.getElementById(id);
     const pane = target && target.closest('.pane');
-    if (!pane) return false;
-    if (pane.dataset.tab !== cur) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
-    target.scrollIntoView();
-    return true;
+    if (!pane) return null;
+    const switched = pane.dataset.tab !== cur;
+    if (switched) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
+    // Glide within a tab; jump when the tab changed or the page is just opening.
+    target.scrollIntoView({ behavior: switched || firstLoad === true ? 'instant' : 'smooth' });
+    return target;
   };
-  addEventListener('hashchange', fromHash);
+  addEventListener('hashchange', () => fromHash(false));
   show('rag');
-  fromHash();
+  const target = fromHash(true);
+  if (target) {
+    // Fonts and demos change heights while the page opens, so check the
+    // position again, unless the reader has already started scrolling.
+    let moved = false;
+    ['wheel', 'touchstart', 'keydown'].forEach((ev) => addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+    const again = () => { if (!moved) target.scrollIntoView({ behavior: 'instant' }); };
+    document.fonts?.ready.then(again);
+    setTimeout(again, 500);
+  }
 }

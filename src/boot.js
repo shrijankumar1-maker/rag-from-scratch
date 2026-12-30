@@ -1,3 +1,20 @@
+// ---------- Light / Dark switch in the top bar ----------
+function initTheme() {
+  const root = document.documentElement;
+  const sys = matchMedia('(prefers-color-scheme: dark)');
+  const btns = [...document.querySelectorAll('[data-theme-pick]')];
+  // With no saved choice, the page follows the computer's setting.
+  const current = () => root.dataset.theme || (sys.matches ? 'dark' : 'light');
+  const paint = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themePick === current())));
+  btns.forEach((b) => b.addEventListener('click', () => {
+    root.dataset.theme = b.dataset.themePick;
+    try { localStorage.setItem('guide-theme', b.dataset.themePick); } catch (e) { /* storage blocked: still switches */ }
+    paint();
+  }));
+  sys.addEventListener('change', paint);
+  paint();
+}
+
 // ---------- boot: start every demo on all three tabs ----------
 function start(data) {
   const d = data || {};
@@ -15,7 +32,7 @@ function start(data) {
     () => initGlossary('glQ', 'gl', Data.GLOSS),
     () => initGlossary('agGlQ', 'agGl', Data2.AG_GLOSS),
     () => initGlossary('evGlQ', 'evGl', Data2.EV_GLOSS),
-    initNav, initTabs,
+    initNav, initTabs, initTheme,
   ];
   const errs = [];
   for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }
