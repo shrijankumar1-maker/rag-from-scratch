@@ -1,0 +1,391 @@
+<div class="app pane" data-tab="evals" id="pane-evals" hidden>
+<nav class="toc" aria-label="Evaluation chapters">
+  <span class="brand">Evaluating LLM output</span>
+  <a href="#ev-intro">Why it is hard</a>
+  <a href="#ev-testsets">Fixed test sets</a>
+  <a href="#ev-metrics">Metrics</a>
+  <a href="#ev-ragas">RAGAS-style metrics</a>
+  <a href="#ev-faith">Faithfulness</a>
+  <a href="#ev-judge">LLM-as-judge</a>
+  <a href="#ev-practice">Evaluation in practice</a>
+  <a href="#ev-quiz">Quiz</a>
+  <a href="#ev-rev">Revision &amp; glossary</a>
+</nav>
+<main>
+
+<!-- ============ EVAL: INTRO ============ -->
+<section class="band hero" id="ev-intro">
+<div class="wrap">
+  <h1>Evaluating LLM output</h1>
+  <p class="lede">A calculator has one right answer. An LLM can say the same correct thing a hundred ways, or a wrong thing very fluently. Evaluation turns “it seems fine” into numbers you can track and compare.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Marking a multiple-choice test is easy: compare with the answer key. Marking essays needs a <b>rubric</b>, careful markers and the <b>same questions for every student</b>. Evaluating an LLM is essay marking, thousands of times over.</p></div>
+
+  <div class="panel">
+    <p><b>Question:</b> How many days of paid medical leave do employees get? <span class="muted">Reference answer: “Employees can take up to 12 days of paid medical leave per year.”</span></p>
+    <div class="ehero" id="evhStage"></div>
+    <div class="ctrl" id="evhCtrl"></div>
+    <p class="note" id="evhNote"></p>
+  </div>
+
+  <h3>Why evaluating LLMs is hard</h3>
+  <ul>
+    <li><b>Many right answers.</b> Paraphrases, different lengths, different orders.</li>
+    <li><b>Randomness.</b> The same prompt can give different outputs each run (sampling, temperature).</li>
+    <li><b>Fuzzy qualities.</b> Helpfulness, tone and clarity have no answer key.</li>
+    <li><b>Silent failures.</b> A wrong answer can read just as smoothly as a right one.</li>
+  </ul>
+  <h3>Ways to slice evaluation</h3>
+  <table class="rule stack">
+    <thead><tr><th>Choice</th><th>One side</th><th>Other side</th></tr></thead>
+    <tbody>
+      <tr><td>Do you have an expected answer?</td><td><b>Reference-based:</b> compare with a gold answer (correctness, overlap)</td><td><b>Reference-free:</b> judge on its own or against the context (faithfulness, relevance, tone)</td></tr>
+      <tr><td>When?</td><td><b>Offline:</b> before release, on a fixed test set</td><td><b>Online:</b> in production, from user feedback and monitoring</td></tr>
+      <tr><td>Who grades?</td><td><b>Automated:</b> code checks, metrics, LLM-as-judge</td><td><b>Humans:</b> experts or users, slow but trusted</td></tr>
+    </tbody>
+  </table>
+  <details class="think"><summary>Your team checks a new prompt by trying five questions and saying “looks better”. What can go wrong?</summary><div>This is a “vibe check”. Five hand-picked questions don’t represent real traffic, a fix for one case can quietly break another (a regression), and nobody can compare today’s result with last month’s. A fixed test set with recorded scores solves all three.</div></details>
+</div>
+</section>
+
+<!-- ============ FIXED TEST SETS ============ -->
+<section class="band alt" id="ev-testsets">
+<div class="wrap">
+  <p class="kicker">The foundation</p>
+  <h2>Fixed test sets (golden datasets)</h2>
+  <p class="lede">A fixed list of inputs, each with an expected answer or grading rule, run after <b>every</b> change. The questions never change, so a change in score means the <b>system</b> changed.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A driving test uses the same route and the same checklist for every candidate, so scores can be compared. Change the route each time and you can’t tell whether the driver improved or the route got easier.</p></div>
+
+  <div class="panel">
+    <p><b>Change being tested:</b> prompt v1 → prompt v2 (“Answer briefly and confidently.”)</p>
+    <div class="scroll"><table class="rule" id="rgTable"></table></div>
+    <div class="stats" id="rgStats" style="margin-top:10px"></div>
+    <div class="ctrl" id="rgCtrl"></div>
+    <p id="rgNote"></p>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>What one test case holds</h3>
+      <dl class="kv">
+        <dt>Input</dt><dd>The user message (and conversation, if any)</dd>
+        <dt>Reference</dt><dd>The expected answer, or the rule a good answer must follow (“must refuse”, “must cite the policy”)</dd>
+        <dt>Context</dt><dd>For RAG: the documents the answer should come from (optional)</dd>
+        <dt>Tags</dt><dd>Category, difficulty, language: used to read scores by <b>slice</b></dd>
+        <dt>Must-pass</dt><dd>Cases that block a release if they fail (safety, legal, refusals)</dd>
+      </dl>
+      <h3>Where the cases come from</h3>
+      <ul>
+        <li><b>Real user questions</b> from logs (anonymised): the best match for real traffic.</li>
+        <li><b>Domain experts</b> writing the cases that matter most.</li>
+        <li><b>Synthetic</b> questions generated by an LLM from your documents, then checked by a person.</li>
+        <li><b>Edge cases:</b> out-of-scope questions, ambiguous wording, very long inputs, prompt-injection attempts.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Rules that keep the test honest</h3>
+      <ul>
+        <li><b>Keep it fixed</b> while comparing versions, and give it a version number.</li>
+        <li><b>Read scores by slice,</b> not just the average. An overall gain can hide a drop in one category.</li>
+        <li><b>Don’t tune on the cases you report.</b> If you keep adjusting the prompt until these exact cases pass, you overfit to the test. Keep a <b>held-out</b> set you only check at the end.</li>
+        <li><b>Every production bug becomes a new test case,</b> so it can never come back unnoticed (regression testing).</li>
+        <li><b>Randomness:</b> run each case a few times, or at temperature 0, and report the pass rate.</li>
+        <li><b>Start small, grow steadily:</b> 30–50 well-chosen cases beat 1,000 careless ones.</li>
+      </ul>
+    </div>
+  </div>
+  <details class="think"><summary>A new prompt lifts the average score from 80% to 83%, but every “refund policy” case now fails. Ship it?</summary><div>No, not yet. The average hides a regression in one slice. If refunds matter (they usually do), mark those cases as must-pass and fix the prompt until both the average and every key slice hold up.</div></details>
+</div>
+</section>
+
+<!-- ============ METRICS ============ -->
+<section class="band" id="ev-metrics">
+<div class="wrap">
+  <p class="kicker">Different metrics see different things</p>
+  <h2>Metrics: from exact match to LLM-as-judge</h2>
+  <p class="lede">Pick a metric by what “good” means for the task. Cheap metrics count characters or words. Expensive ones try to understand meaning.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Checking a translation. A <b>word counter</b> ticks off words shared with the official translation: fast, but fooled by a good paraphrase, and it barely notices one wrong number. A <b>bilingual expert</b> reads for meaning: slower and pricier, but catches what matters.</p></div>
+
+  <div class="panel">
+    <p><b>Reference:</b> <span id="mtRef"></span></p>
+    <div class="seg" id="mtSeg" role="group" aria-label="Choose a candidate answer"></div>
+    <label style="display:block;margin-top:10px"><span class="small muted">…or type your own answer (exact match and word overlap update live):</span>
+      <input type="text" id="mtOwn" placeholder="Type an answer to score"></label>
+    <div class="split" style="margin-top:12px">
+      <div>
+        <p class="kicker">Candidate answer</p>
+        <div class="msg r-llm" id="mtCand"></div>
+        <p class="note" id="mtWhy"></p>
+      </div>
+      <div class="ragbox" id="mtBars"></div>
+    </div>
+    <p class="note">Exact match and word overlap are computed live. The embedding and judge scores are worked examples of what such tools typically report.</p>
+  </div>
+
+  <table class="rule stack">
+    <thead><tr><th>Family</th><th>How it works</th><th>Good at</th><th>Blind spots</th></tr></thead>
+    <tbody>
+      <tr><td>Exact match, format checks</td><td>Compare strings; check JSON is valid or a regex matches</td><td>Labels, short facts, structured output</td><td>Any paraphrase fails</td></tr>
+      <tr><td>Word overlap (BLEU, ROUGE)</td><td>Count words shared with a reference. BLEU leans on precision (translation), ROUGE on recall (summaries)</td><td>Cheap trend tracking</td><td>Low for good paraphrases; high for a sentence with one wrong number</td></tr>
+      <tr><td>Embedding similarity</td><td>Compare meaning vectors of answer and reference (for example BERTScore)</td><td>Paraphrases</td><td>Same topic ≠ correct; numbers and negation often slip through</td></tr>
+      <tr><td>LLM-as-judge</td><td>A strong LLM grades with a rubric</td><td>Open-ended quality, faithfulness, tone</td><td>Cost, bias, must be checked against humans</td></tr>
+      <tr><td>Task checks</td><td>Run unit tests on generated code; check the agent called the right tool</td><td>Code, agents, structured tasks</td><td>Only what code can check</td></tr>
+      <tr><td>Human review</td><td>Experts rate or compare outputs</td><td>The gold standard</td><td>Slow, costly, raters disagree</td></tr>
+    </tbody>
+  </table>
+  <details class="think"><summary>A summariser’s ROUGE score goes up after a change, yet users say summaries got worse. How?</summary><div>ROUGE rewards sharing words with the reference, so copying long stretches of the source can raise it. It doesn’t measure readability, faithfulness or whether the key point made it in. Pair overlap metrics with a judge or human check.</div></details>
+</div>
+</section>
+
+<!-- ============ RAGAS ============ -->
+<section class="band alt" id="ev-ragas">
+<div class="wrap">
+  <p class="kicker">Evaluating RAG answers</p>
+  <h2>RAGAS-style metrics</h2>
+  <p class="lede"><b>RAGAS</b> (Retrieval Augmented Generation Assessment) is an open-source library whose metric names became common vocabulary. Each metric compares two or three of the four pieces of a RAG interaction.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>Inspecting an open-book exam. Did the student open the <b>right pages, near the top of the pile</b> (context precision)? Did those pages hold <b>everything needed</b> (context recall)? Did they write <b>only what the pages say</b> (faithfulness)? Did they <b>answer the question asked</b> (answer relevancy)? And was the answer <b>actually correct</b> (answer correctness)?</p></div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">Which pieces does each metric compare?</h3>
+    <div class="seg" id="rmSeg" role="group" aria-label="Choose a metric"></div>
+    <div class="split" style="margin-top:12px">
+      <div class="dia"><svg id="rmSvg" viewBox="0 0 520 300" role="img" aria-label="Question, retrieved contexts, answer and reference, with the chosen metric's links"></svg></div>
+      <div id="rmText"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <h3 style="margin-top:0">Diagnose five RAG runs</h3>
+    <p><b>Question:</b> How many days of paid medical leave do employees get, and can unused days be carried over?<br><span class="muted"><b>Reference:</b> Up to 12 days of paid medical leave per year; medical leave cannot be carried over.</span></p>
+    <div class="seg" id="rsSeg" role="group" aria-label="Choose a run"></div>
+    <div class="split" style="margin-top:12px">
+      <div class="ragbox">
+        <p class="small muted" style="margin:0">Retrieved contexts, in rank order (green = relevant)</p>
+        <div class="ctxs" id="rsCtx"></div>
+        <p class="small muted" style="margin:6px 0 0">Answer</p>
+        <div class="msg r-llm" id="rsAns"></div>
+      </div>
+      <div class="ragbox">
+        <div id="rsBars" class="ragbox"></div>
+        <div class="diag" id="rsDiag"></div>
+        <details class="think" style="margin:0"><summary>How were these numbers worked out?</summary><div id="rsHow"></div></details>
+      </div>
+    </div>
+  </div>
+
+  <table class="rule stack">
+    <thead><tr><th>Metric</th><th>Question it answers</th><th>How it is scored (intuition)</th><th>Needs a reference?</th></tr></thead>
+    <tbody>
+      <tr><td>Faithfulness</td><td>Is every claim in the answer backed by the retrieved context?</td><td>Split the answer into claims; an LLM checks each against the context. Supported ÷ total.</td><td>No</td></tr>
+      <tr><td>Answer relevancy</td><td>Does the answer address the question asked?</td><td>Generate questions the answer would fit, and compare them with the real question by meaning. Off-topic or padded answers score lower.</td><td>No</td></tr>
+      <tr><td>Context precision</td><td>Are the relevant chunks ranked near the top?</td><td>Mark each retrieved chunk relevant or not; reward relevant chunks at high ranks.</td><td>Yes in the classic version (a variant uses the answer instead)</td></tr>
+      <tr><td>Context recall</td><td>Did retrieval find everything the answer needs?</td><td>Split the reference into claims; check each can be found in the context. Found ÷ total.</td><td>Yes</td></tr>
+      <tr><td>Answer correctness</td><td>Does the answer match the reference?</td><td>Compare facts in the answer with facts in the reference, plus meaning similarity.</td><td>Yes</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Exam nuance:</b> scores run from 0 to 1, higher is better. Most are graded by an LLM, so they cost money and vary slightly between runs. <b>Faithfulness and answer relevancy need no reference</b>, so you can run them on live traffic. Context recall and answer correctness need a gold answer, so they belong to your fixed test set.</div>
+</div>
+</section>
+
+<!-- ============ FAITHFULNESS ============ -->
+<section class="band" id="ev-faith">
+<div class="wrap">
+  <p class="kicker">The most asked-about metric</p>
+  <h2>Faithfulness up close</h2>
+  <p class="lede">Faithfulness asks one narrow question: is every claim in the answer <b>backed by the context the model was given</b>? It does not ask whether the answer is true in the world.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A newspaper’s fact-checker goes through an article line by line and asks, for each statement, “show me the source.” A statement with no source gets flagged, <b>even if it happens to be true</b>. A statement that contradicts the source gets flagged harder.</p></div>
+
+  <div class="panel">
+    <p><b>Question:</b> How do I claim travel expenses?</p>
+    <div class="split">
+      <div>
+        <p class="small muted" style="margin:0 0 4px">Retrieved context</p>
+        <div class="ctxs" id="clCtx"></div>
+      </div>
+      <div>
+        <p class="small muted" style="margin:0 0 4px">Answer, split into claims. Click a claim to check it.</p>
+        <div id="clList"></div>
+        <div class="msg r-sys" id="clNote" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="stats" id="clStats"></div>
+    <div class="ctrl"><button class="btn pri" id="clAll">Check every claim</button><button class="btn" id="clReset">Reset</button></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>Two kinds of hallucination</h3>
+      <table class="rule stack">
+        <thead><tr><th>Kind</th><th>What happens</th><th>Example above</th></tr></thead>
+        <tbody>
+          <tr><td>Intrinsic</td><td>The answer <b>contradicts</b> the source</td><td>“Reimbursed within 5 working days” vs the context’s 30 days</td></tr>
+          <tr><td>Extrinsic</td><td>The answer <b>adds</b> something the source doesn’t say (it may even be true)</td><td>“Your manager must approve the claim”</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Faithful is not the same as…</h3>
+      <ul>
+        <li><b>Correct.</b> If the context is out of date, a perfectly faithful answer is still wrong. Correctness needs a reference.</li>
+        <li><b>Relevant.</b> An answer can quote the context faithfully and still not answer the question.</li>
+        <li><b>Complete.</b> Leaving out a key fact doesn’t lower faithfulness. Context recall or correctness catches that.</li>
+      </ul>
+      <p><b>How it is measured:</b> an LLM judge splits the answer into claims and checks each (the RAGAS approach), or a smaller <b>NLI model</b> labels each claim as entailed, contradicted or neutral with respect to the context.</p>
+      <p><b>How to raise it:</b> instruct the model to answer only from the context and to say “I don’t know”, ask for citations, send fewer and better chunks, or use a stronger model.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ LLM AS JUDGE ============ -->
+<section class="band alt" id="ev-judge">
+<div class="wrap">
+  <p class="kicker">Grading at scale</p>
+  <h2>LLM-as-judge</h2>
+  <p class="lede">A strong LLM with a clear <b>rubric</b> grades outputs. It scales to thousands of answers, but the judge is itself a model with biases, so you check it against people.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A talent-show judge. With a clear scoresheet they are useful, but they are known to favour <b>whoever performs first</b>, <b>whoever performs longest</b> and <b>contestants from their own school</b>. Good shows rotate the order, use scoresheets, and compare the judges with the audience vote.</p></div>
+
+  <div class="panel">
+    <div class="split">
+      <div id="jgStage"></div>
+      <div>
+        <p class="kicker" id="jgTitle"></p>
+        <p id="jgNote"></p>
+      </div>
+    </div>
+    <div class="ctrl" id="jgCtrl"></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>Three ways to ask a judge</h3>
+      <table class="rule stack">
+        <thead><tr><th>Style</th><th>Prompt asks</th><th>Use for</th></tr></thead>
+        <tbody>
+          <tr><td>Pointwise</td><td>“Score this answer 1–5 (or pass/fail) on faithfulness.”</td><td>Tracking one system over time</td></tr>
+          <tr><td>Pairwise</td><td>“Which answer is better, A or B?”</td><td>Comparing two prompts or models</td></tr>
+          <tr><td>Reference-guided</td><td>“Does this answer agree with the reference?”</td><td>Correctness on a gold test set</td></tr>
+        </tbody>
+      </table>
+      <h3>A good rubric</h3>
+      <ul>
+        <li>One clear criterion per judge call, defined in plain words.</li>
+        <li>Pass/fail or a small scale (1–3) beats a fuzzy 1–10.</li>
+        <li>Ask for a short reason <b>before</b> the verdict.</li>
+        <li>Include a few graded examples of good and bad answers.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Known biases and fixes</h3>
+      <table class="rule stack">
+        <thead><tr><th>Bias</th><th>What it does</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td>Position</td><td>Prefers the first (or second) answer shown</td><td>Judge both orders; count a flip as a tie</td></tr>
+          <tr><td>Verbosity</td><td>Prefers longer answers</td><td>Rubric says length is not quality; penalise padding</td></tr>
+          <tr><td>Self-preference</td><td>Prefers answers written by its own model family</td><td>Use a judge from a different family</td></tr>
+          <tr><td>Leniency</td><td>Gives almost everything a high score</td><td>Binary verdicts, examples of failures</td></tr>
+        </tbody>
+      </table>
+      <p><b>Calibrate:</b> have people label 50–100 cases, run the judge on the same cases, and measure <b>agreement</b>. Fix the rubric where they disagree. On a pass/fail task, 50% agreement is no better than a coin toss.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ IN PRACTICE ============ -->
+<section class="band" id="ev-practice">
+<div class="wrap">
+  <p class="kicker">Evaluation is a habit, not a one-off</p>
+  <h2>Evaluation in practice</h2>
+  <p class="lede">Offline tests guard every change. Online signals show what real users run into. Failures flow back into the test set, and the loop repeats.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A restaurant. Before a new dish goes on the menu, the chef tastes it against the standard recipe (<b>offline</b>). After launch, the manager watches what diners leave on their plates and reads the reviews (<b>online</b>). Every complaint becomes something the kitchen checks next time.</p></div>
+
+  <div class="panel">
+    <div class="split">
+      <div class="dia"><svg id="cyHolder" viewBox="0 0 560 420" role="img" aria-label="The evaluation loop"></svg></div>
+      <div>
+        <p class="kicker" id="cyTitle"></p>
+        <p id="cyNote"></p>
+      </div>
+    </div>
+    <div class="ctrl" id="cyCtrl"></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>Online signals</h3>
+      <ul>
+        <li><b>Explicit feedback:</b> thumbs up or down, star ratings, written comments.</li>
+        <li><b>Implicit feedback:</b> the user rephrases and asks again, copies the answer, gives up, or asks for a human.</li>
+        <li><b>A/B tests:</b> show two versions to different users and compare outcomes.</li>
+        <li><b>Monitoring:</b> sample real conversations and run reference-free checks such as faithfulness and relevance with an LLM judge; track cost and latency next to quality.</li>
+      </ul>
+      <h3>Error analysis</h3>
+      <p>Read 50–100 real outputs, label what went wrong (wrong retrieval, made-up fact, ignored instruction, bad tone…), and fix the <b>biggest bucket</b> first. Numbers tell you <i>that</i> something is wrong; reading outputs tells you <i>why</i>.</p>
+    </div>
+    <div>
+      <h3>Evaluating agents</h3>
+      <ul>
+        <li><b>Task success:</b> is the end state right (ticket created, refund issued correctly)?</li>
+        <li><b>Trajectory:</b> did it call sensible tools, in a sensible order, with valid arguments?</li>
+        <li><b>Efficiency:</b> number of steps, tokens, time and cost.</li>
+        <li><b>Safety:</b> did it avoid forbidden actions and ask for approval when it should?</li>
+      </ul>
+      <h3>Common tools</h3>
+      <p><b>RAGAS</b> (RAG metrics), <b>DeepEval</b> (test-style LLM evals), <b>promptfoo</b> (prompt test suites in CI), <b>LangSmith</b>, <b>TruLens</b> and <b>Arize Phoenix</b> (tracing plus evals). The ideas on this page carry over to all of them.</p>
+    </div>
+  </div>
+  <details class="think"><summary>After a release, the thumbs-down rate rises but offline scores haven’t changed. What is the likely reason?</summary><div>The test set no longer reflects what users ask (drift): new topics or phrasings appeared. Pull the failing conversations from the logs, add them as new test cases, then fix the system.</div></details>
+</div>
+</section>
+
+<!-- ============ EVAL QUIZ ============ -->
+<section class="band alt" id="ev-quiz">
+<div class="wrap">
+  <h2>Quiz: evaluating LLM output</h2>
+  <p class="lede">Scenario questions with near-miss options. Pick an answer to see whether it is right and why, or click <b>Show answer</b>.</p>
+  <div class="score" id="eqScore"></div>
+  <div class="qfilter seg" id="eqFilter" role="group" aria-label="Filter by topic"></div>
+  <div id="eqList"></div>
+  <button class="btn" id="eqReset">Clear my answers</button>
+</div>
+</section>
+
+<!-- ============ EVAL REVISION ============ -->
+<section class="band" id="ev-rev">
+<div class="wrap">
+  <h2>Revision sheet</h2>
+  <div class="split">
+    <div>
+      <h3>Twelve things to remember</h3>
+      <ol class="rev">
+        <li>LLM output is open-ended and random, so exact matching alone rarely works.</li>
+        <li>Reference-based metrics need a gold answer; reference-free ones (faithfulness, relevance) don’t.</li>
+        <li>Offline evaluation runs a fixed test set before release; online evaluation watches real traffic.</li>
+        <li>A fixed test set stays the same between versions, so score changes come from the system.</li>
+        <li>Read scores by slice and keep must-pass cases; averages hide regressions.</li>
+        <li>Don’t tune on the cases you report; keep a held-out set. Every bug becomes a new test case.</li>
+        <li>Word-overlap metrics (BLEU, ROUGE) are cheap but miss paraphrases and wrong numbers.</li>
+        <li>RAGAS-style: faithfulness (answer ↔ context), answer relevancy (answer ↔ question), context precision (ranking of relevant chunks), context recall (context ↔ reference), answer correctness (answer ↔ reference).</li>
+        <li>Faithfulness = supported claims ÷ total claims. Faithful ≠ correct ≠ relevant.</li>
+        <li>Intrinsic hallucination contradicts the source; extrinsic adds unsupported information.</li>
+        <li>LLM-as-judge: pointwise, pairwise or reference-guided; watch position, verbosity and self-preference bias; calibrate against human labels.</li>
+        <li>For agents, judge task success, trajectory, efficiency and safety, not just the final text.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Glossary</h3>
+      <input type="search" id="evGlQ" placeholder="Search terms, for example faithfulness" aria-label="Search evaluation glossary">
+      <div class="gl" id="evGl" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+</section>
+</main>
+</div>

@@ -172,7 +172,33 @@ const Core = ((K) => {
     return { hit: hits > 0 ? 1 : 0, recall: hits / gold.length, precision: hits / k, rr: first < 0 ? 0 : 1 / (first + 1) };
   }
 
+  // ---- output evaluation (Evaluating LLMs tab) ----
+  const normText = (s) => s.toLowerCase().replace(/[.!?,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const exactMatch = (a, b) => normText(a) === normText(b);
+
+  // Word overlap with a reference, in the spirit of ROUGE-1: shared words, precision, recall, F1.
+  function wordOverlap(ref, cand) {
+    const toks = (s) => normText(s).split(' ').filter(Boolean);
+    const R = toks(ref), A = toks(cand);
+    if (!R.length || !A.length) return { shared: 0, p: 0, r: 0, f1: 0 };
+    const left = new Map();
+    R.forEach((w) => left.set(w, (left.get(w) || 0) + 1));
+    let shared = 0;
+    A.forEach((w) => { if (left.get(w) > 0) { shared++; left.set(w, left.get(w) - 1); } });
+    const p = shared / A.length, r = shared / R.length;
+    return { shared, p, r, f1: shared ? (2 * p * r) / (p + r) : 0 };
+  }
+
+  // RAGAS-style context precision: average of precision@k at every rank k that holds a relevant chunk.
+  function contextPrecision(relevant) {
+    let hits = 0, sum = 0;
+    relevant.forEach((rel, i) => { if (rel) { hits++; sum += hits / (i + 1); } });
+    return hits ? sum / hits : 0;
+  }
+  const ratio = (flags) => (flags.length ? flags.filter(Boolean).length / flags.length : 0);
+
   return {
+    exactMatch, wordOverlap, contextPrecision, ratio,
     evalAtK,
     ranks, rrf,
     sentences, chunkFixed, chunkSentences, chunkParagraphs, chunkRecursive, chunkStructure, chunkSemantic,

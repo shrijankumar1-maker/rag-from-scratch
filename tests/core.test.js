@@ -120,3 +120,28 @@ test('evalAtK: hit, recall, precision, reciprocal rank', () => {
   assert.deepEqual(miss, { hit: 0, recall: 0, precision: 0, rr: 0 });
   assert.equal(C.evalAtK(['x', 'y'], ['x'], 1).rr, 1);
 });
+
+test('exactMatch ignores case, spaces and trailing punctuation only', () => {
+  assert.equal(C.exactMatch('12 days per year.', ' 12 Days per year '), true);
+  assert.equal(C.exactMatch('12 days per year', 'twelve days per year'), false);
+});
+
+test('wordOverlap: precision, recall and F1 of shared words', () => {
+  const r = C.wordOverlap('paid medical leave per year', 'paid leave each year');
+  assert.equal(r.shared, 3);           // paid, leave, year
+  assert.ok(Math.abs(r.p - 3 / 4) < 1e-9);
+  assert.ok(Math.abs(r.r - 3 / 5) < 1e-9);
+  assert.ok(Math.abs(r.f1 - 2 * (0.75 * 0.6) / 1.35) < 1e-9);
+  assert.deepEqual(C.wordOverlap('a b', ''), { shared: 0, p: 0, r: 0, f1: 0 });
+});
+
+test('contextPrecision: mean precision at each relevant rank', () => {
+  assert.equal(C.contextPrecision([true, true, false]), 1);
+  assert.ok(Math.abs(C.contextPrecision([false, false, true, true]) - (1 / 3 + 2 / 4) / 2) < 1e-9);
+  assert.equal(C.contextPrecision([false, false]), 0);
+});
+
+test('ratio: share of true flags', () => {
+  assert.equal(C.ratio([true, false, true, true]), 0.75);
+  assert.equal(C.ratio([]), 0);
+});

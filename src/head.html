@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAG from scratch</title>
-<meta name="claude:search" content="An interactive visual guide to Retrieval-Augmented Generation (RAG) for exam preparation. Step through animations of the full RAG pipeline, try chunking strategies, drag vectors to see cosine similarity, compare keyword, semantic and hybrid search, and answer scenario quiz questions with explanations. Includes a revision sheet and glossary; works like an illustrated textbook chapter.">
+<meta name="claude:search" content="An interactive visual study guide in three tabs for exam preparation. RAG from scratch: animated pipeline, chunking, embeddings, cosine similarity, vector databases, keyword, semantic and hybrid search, re-ranking and evaluation. Agents and tool calling: tool calling, the agent loop, LangChain and LangGraph, multi-agent systems and MCP. Evaluating LLM output: fixed test sets, metrics, RAGAS-style metrics, faithfulness and LLM-as-judge. Each tab has analogies, step-through animations, scenario quizzes with explanations, a revision sheet and a glossary.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
   --r:14px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:16px;scroll-behavior:smooth}
+html{scroll-padding-top:74px;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,h3,h4{line-height:1.1;margin:0 0 .5em}
 h1{font-size:clamp(38px,6vw,64px);font-weight:800;letter-spacing:-.02em}
@@ -279,6 +279,67 @@ ol.rev li::marker{color:var(--acc);font-weight:800}
 .qc.ok{border-color:var(--ok)}.qc.bad{border-color:var(--acc)}.qc.warn{border-color:var(--k2)}
 
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
+/* ===== top tab bar: one pane per guide ===== */
+:root{--tabh:58px}
+.tabbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:16px;height:var(--tabh);padding:0 max(2vw,12px);background:#0b0a09;color:#ece8e2;border-bottom:1px solid rgba(236,232,226,.16)}
+.tb-brand{flex:none;font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:none;color:inherit;text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:700;font-size:15px;opacity:.78;border:1px solid transparent}
+.tabs a:hover{opacity:1;border-color:rgba(236,232,226,.35)}
+.tabs a[aria-selected=true]{opacity:1;background:#ff6b4e;color:#141210}
+.pane[hidden]{display:none!important}
+@media(max-width:700px){.tb-brand{display:none}.tabs a{padding:8px 11px;font-size:14px}}
+@media(min-width:1000px){.toc{top:var(--tabh);height:calc(100vh - var(--tabh))}}
+
+/* ===== shared pieces for the Agents and Evaluation tabs ===== */
+pre.code{font-family:var(--mono);font-size:13.5px;line-height:1.55;background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;white-space:pre;overflow-x:auto}
+.band.alt pre.code{background:var(--bg)}
+pre.code .c{color:var(--mute)}
+pre.code .k{color:var(--acc);font-weight:700}
+.dia svg{width:100%;height:auto;display:block}
+.dbox rect,.dbox circle,.dbox polygon{fill:var(--panel);stroke:var(--line);stroke-width:2;transition:stroke .3s,fill .3s}
+.band.alt .dbox rect,.band.alt .dbox circle,.band.alt .dbox polygon{fill:var(--sunk)}
+.dbox text{fill:var(--ink);font-size:15px;font-weight:700}
+.dbox .sub{font-size:12px;font-weight:400;fill:var(--mute)}
+.dbox.on rect,.dbox.on circle,.dbox.on polygon{stroke:var(--acc);stroke-width:3;fill:color-mix(in srgb,var(--acc) 12%,var(--panel))}
+.dbox.done rect,.dbox.done circle{stroke:var(--ink)}
+.dline{stroke:var(--line);stroke-width:2.5;fill:none;transition:stroke .3s}
+.dline.on{stroke:var(--acc);stroke-width:3.5}
+.dlab{font-size:13px;fill:var(--mute);font-weight:600}
+.dlab.on{fill:var(--acc)}
+.token{transition:transform .6s ease}
+.log{display:grid;gap:8px;align-content:start}
+.msg{--c:var(--line);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:8px 12px;background:var(--panel);font-size:15px;line-height:1.45}
+.band.alt .msg{background:var(--sunk)}
+.msg>b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--c)}
+.msg code{white-space:pre-wrap;word-break:break-word;font-size:13.5px}
+.msg.new{box-shadow:0 0 0 2px var(--c)}
+.r-user{--c:var(--k1)}.r-llm{--c:var(--k4)}.r-tool{--c:var(--k3)}.r-app{--c:var(--k2)}.r-final{--c:var(--ok)}.r-err{--c:var(--acc)}.r-sys{--c:var(--k5)}
+.state{font-family:var(--mono);font-size:13px;line-height:1.5;background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;min-height:140px}
+.band.alt .state{background:var(--bg)}
+.state mark{color:inherit;background:color-mix(in srgb,var(--k2) 35%,transparent);border-radius:3px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:700;background:var(--sunk);border:1px solid var(--line)}
+.badge.warn{border-color:var(--acc);color:var(--acc)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px}
+.kv dt{font-weight:700}.kv dd{margin:0}
+.ev-row td{transition:background .3s}
+.ev-row.hl td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.pf{font-weight:800}.pf.ok{color:var(--ok)}.pf.no{color:var(--acc)}
+.ragbox{display:grid;gap:8px}
+.ragbox .chip.rel{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.ragbox .chip.irr{opacity:.75}
+.diag{font-weight:700;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.ctxs{display:grid;gap:6px}
+.ctxs span{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:15px;transition:all .3s}
+.ctxs span.ev-hit{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.diag.good{background:color-mix(in srgb,var(--ok) 14%,transparent)}
+#mcpSvg{max-width:760px;margin:0 auto}
+.ctxs span.clash{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.claimbtn{display:block;width:100%;text-align:left;min-height:44px;padding:8px 12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.claimbtn[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--blue)}
+.claimbtn .v{float:right;font-weight:800;margin-left:10px}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>

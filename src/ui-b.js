@@ -405,78 +405,105 @@ function initTriad() {
   draw();
 }
 
-// ---------- quiz ----------
-const QZ = { ans: {} };
-function initQuiz(saved) {
-  const KEY = 'rag-quiz-v3'; // v3: questions rewritten, so older answers no longer apply
-  try { QZ.ans = saved || JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { QZ.ans = saved || {}; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(QZ.ans)); } catch { /* storage unavailable: answers last for this visit only */ } };
+// ---------- quiz (one per tab) ----------
+// id: answers slot in QZ; pre: element id prefix (Score, Filter, List, Reset); key: localStorage key.
+const QZ = { rag: {}, ag: {}, ev: {} };
+function initQuiz({ id, pre, bank: Q, topics, key, saved }) {
+  try { QZ[id] = saved || JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { QZ[id] = saved || {}; }
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(QZ[id])); } catch { /* storage unavailable: answers last for this visit only */ } };
+  const el = (s) => document.getElementById(pre + s);
   let topic = 'all';
-  const Q = Data.QUIZ;
-  const used = Object.keys(Data.TOPICS).filter((t) => Q.some((q) => q.t === t));
-  $('#qFilter').innerHTML = `<button data-t="all" aria-pressed="true">All (${Q.length})</button>` + used.map((t) => `<button data-t="${t}" aria-pressed="false">${Data.TOPICS[t]} (${Q.filter((q) => q.t === t).length})</button>`).join('');
-  $('#qFilter').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; topic = b.dataset.t; $$('#qFilter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); list(); };
+  const used = Object.keys(topics).filter((t) => Q.some((q) => q.t === t));
+  el('Filter').innerHTML = `<button data-t="all" aria-pressed="true">All (${Q.length})</button>` + used.map((t) => `<button data-t="${t}" aria-pressed="false">${topics[t]} (${Q.filter((q) => q.t === t).length})</button>`).join('');
+  el('Filter').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; topic = b.dataset.t; $$('button', el('Filter')).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); list(); };
   const card = (q, i) => {
-    const a = QZ.ans[i], done = typeof a === 'number', shown = done || a === 'r';
+    const a = QZ[id][i], done = typeof a === 'number', shown = done || a === 'r';
     const L = (j) => String.fromCharCode(65 + j);
-    return `<h4><small>${Data.TOPICS[q.t]} · Question ${i + 1}</small>${q.q}</h4><div class="opts">${q.o.map((o, j) => `<button data-j="${j}" class="${shown && j === q.a ? 'right' : ''} ${done && j === a && a !== q.a ? 'wrong' : ''}">${L(j)}. ${o}</button>`).join('')}</div>` +
+    return `<h4><small>${topics[q.t]} · Question ${i + 1}</small>${q.q}</h4><div class="opts">${q.o.map((o, j) => `<button data-j="${j}" class="${shown && j === q.a ? 'right' : ''} ${done && j === a && a !== q.a ? 'wrong' : ''}">${L(j)}. ${o}</button>`).join('')}</div>` +
       (shown ? '' : '<button class="rev">Show answer</button>') +
       `<div class="x" ${shown ? '' : 'hidden'}><b>${done ? (a === q.a ? 'Correct.' : `Not quite. The answer is ${L(q.a)}.`) : `Answer: ${L(q.a)}.`}</b> ${q.x}</div>`;
   };
   const score = () => {
-    const nums = Object.entries(QZ.ans).filter(([, v]) => typeof v === 'number');
+    const nums = Object.entries(QZ[id]).filter(([, v]) => typeof v === 'number');
     const right = nums.filter(([i, v]) => Q[i] && Q[i].a === v).length;
-    $('#qScore').innerHTML = `<div><b>${right}</b> correct</div><div><b>${nums.length}</b> of ${Q.length} answered</div>`;
+    el('Score').innerHTML = `<div><b>${right}</b> correct</div><div><b>${nums.length}</b> of ${Q.length} answered</div>`;
   };
   function list() {
-    $('#qList').innerHTML = Q.map((q, i) => [q, i]).filter(([q]) => topic === 'all' || q.t === topic).map(([q, i]) => `<div class="q" data-i="${i}">${card(q, i)}</div>`).join('');
+    el('List').innerHTML = Q.map((q, i) => [q, i]).filter(([q]) => topic === 'all' || q.t === topic).map(([q, i]) => `<div class="q" data-i="${i}">${card(q, i)}</div>`).join('');
     score();
   }
-  $('#qList').onclick = (e) => {
+  el('List').onclick = (e) => {
     const box = e.target.closest('.q'); if (!box) return;
     const i = +box.dataset.i;
     const opt = e.target.closest('.opts button');
-    if (opt && typeof QZ.ans[i] !== 'number') QZ.ans[i] = +opt.dataset.j;
-    else if (e.target.closest('.rev')) QZ.ans[i] = 'r';
+    if (opt && typeof QZ[id][i] !== 'number') QZ[id][i] = +opt.dataset.j;
+    else if (e.target.closest('.rev')) QZ[id][i] = 'r';
     else return;
     save();
     box.innerHTML = card(Q[i], i);
     score();
   };
-  $('#qReset').onclick = () => { QZ.ans = {}; save(); list(); };
+  el('Reset').onclick = () => { QZ[id] = {}; save(); list(); };
   list();
 }
 
-// ---------- glossary ----------
-function initGlossary() {
+// ---------- glossary (one per tab) ----------
+function initGlossary(inputId, listId, terms) {
+  const input = document.getElementById(inputId), box = document.getElementById(listId);
   const draw = () => {
-    const f = $('#glQ').value.trim().toLowerCase();
-    const items = Data.GLOSS.filter(([t, d]) => !f || t.toLowerCase().includes(f) || d.toLowerCase().includes(f));
-    $('#gl').innerHTML = items.length ? items.map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('') : '<p class="muted">No matching term.</p>';
+    const f = input.value.trim().toLowerCase();
+    const items = terms.filter(([t, d]) => !f || t.toLowerCase().includes(f) || d.toLowerCase().includes(f));
+    box.innerHTML = items.length ? items.map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('') : '<p class="muted">No matching term.</p>';
   };
-  $('#glQ').addEventListener('input', draw);
+  input.addEventListener('input', draw);
   draw();
 }
 
-// ---------- side navigation highlight ----------
+// ---------- side navigation highlight (each tab has its own sidebar) ----------
 function initNav() {
-  const links = new Map($$('#toc a').map((a) => [a.getAttribute('href').slice(1), a]));
+  const links = new Map($$('.toc a').map((a) => [a.getAttribute('href').slice(1), a]));
   const io = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
-    links.forEach((a) => a.classList.remove('on'));
     const a = links.get(e.target.id);
-    if (a) { a.classList.add('on'); const t = $('#toc'); if (innerWidth < 1000) t.scrollLeft = a.offsetLeft - 16; }
+    if (!a) return;
+    const toc = a.closest('.toc');
+    $$('a', toc).forEach((x) => x.classList.remove('on'));
+    a.classList.add('on');
+    if (innerWidth < 1000) toc.scrollLeft = a.offsetLeft - 16;
   }), { rootMargin: '-35% 0px -60% 0px' });
   $$('main section[id]').forEach((s) => io.observe(s));
 }
 
-// ---------- boot ----------
-function start(data) {
-  const parts = [initHero, initPipeline, initChunking, initEmbeddings, initCosine, initIVF, initHNSW, initSearch, initEncoders, initRRF, initRerank, initReindex, initPrompt, initEval, initFaith, initTriad, () => initQuiz(data && data.quiz), initGlossary, initNav];
-  const errs = [];
-  for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }
-  document.documentElement.dataset.errors = errs.join(' | ');
-  window.claude?.hot?.snapshot?.(() => ({ quiz: QZ.ans }));
+// ---------- top tabs: RAG / Agents / Evaluating LLMs ----------
+function initTabs() {
+  const panes = $$('.pane'), tabs = $$('#tabbar [data-tab]');
+  const where = {}; // scroll position remembered per tab
+  let cur = '';
+  const show = (t) => {
+    cur = t;
+    panes.forEach((p) => { p.hidden = p.dataset.tab !== t; });
+    tabs.forEach((a) => a.setAttribute('aria-selected', String(a.dataset.tab === t)));
+  };
+  tabs.forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const t = a.dataset.tab;
+    if (t === cur) { scrollTo({ top: 0 }); return; }
+    where[cur] = scrollY;
+    show(t);
+    history.replaceState(null, '', a.getAttribute('href'));
+    scrollTo({ top: where[t] || 0, behavior: 'instant' });
+  }));
+  // A link to any section (#ag-mcp, #ev-ragas, ...) opens the tab that holds it.
+  const fromHash = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id && document.getElementById(id);
+    const pane = target && target.closest('.pane');
+    if (!pane) return false;
+    if (pane.dataset.tab !== cur) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
+    target.scrollIntoView();
+    return true;
+  };
+  addEventListener('hashchange', fromHash);
+  show('rag');
+  fromHash();
 }
-const hot = window.claude?.hot;
-if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

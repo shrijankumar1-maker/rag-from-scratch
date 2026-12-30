@@ -1,0 +1,416 @@
+<div class="app pane" data-tab="agents" id="pane-agents" hidden>
+<nav class="toc" aria-label="Agent chapters">
+  <span class="brand">Agents &amp; tool calling</span>
+  <a href="#ag-intro">From chatbot to agent</a>
+  <a href="#ag-tools">Tool calling</a>
+  <a href="#ag-loop">The agent loop</a>
+  <a href="#ag-frameworks">LangChain &amp; LangGraph</a>
+  <a href="#ag-multi">Multi-agent systems</a>
+  <a href="#ag-mcp">MCP</a>
+  <a href="#ag-guard">When agents go wrong</a>
+  <a href="#ag-quiz">Quiz</a>
+  <a href="#ag-rev">Revision &amp; glossary</a>
+</nav>
+<main>
+
+<!-- ============ AGENTS: INTRO ============ -->
+<section class="band hero" id="ag-intro">
+<div class="wrap">
+  <h1>Agents &amp; tool calling</h1>
+  <p class="lede">An LLM on its own can only write text. Give it <b>tools</b> and it can look things up and take actions. Put tool use in a <b>loop</b>, and let the model decide what to do next, and you have an <b>agent</b>.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A plain LLM is a brilliant consultant locked in a room with no phone: they can only answer from memory. Tool calling hands them a phone with a short list of approved numbers. An agent is that consultant working through your to-do list: make a call, listen to the answer, decide the next call, and stop when the job is done.</p></div>
+
+  <h3>Who decides the next step?</h3>
+  <p>Systems that use LLMs sit on a ladder. The higher you climb, the more the <b>model</b>, rather than your code, controls what happens next.</p>
+  <div class="panel">
+    <div class="seg" id="ladSeg" role="group" aria-label="Choose a design"></div>
+    <div class="split" style="margin-top:12px">
+      <div class="dia"><svg id="ladSvg" viewBox="0 0 560 250" role="img" aria-label="Diagram of the chosen design"></svg></div>
+      <div id="ladText"></div>
+    </div>
+  </div>
+
+  <h3>What makes something an agent</h3>
+  <table class="rule stack">
+    <thead><tr><th>Part</th><th>What it is</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Model</td><td>The LLM that reasons and decides the next step</td><td>A chat model that supports tool calling</td></tr>
+      <tr><td>Instructions</td><td>The goal, rules and persona, usually in the system prompt</td><td>“You are an IT helpdesk agent. Never reset passwords.”</td></tr>
+      <tr><td>Tools</td><td>Functions the model may ask your code to run</td><td><code>check_warranty</code>, <code>create_ticket</code>, <code>search_docs</code></td></tr>
+      <tr><td>Loop</td><td>Call the model, run the tools it asks for, feed results back, repeat</td><td>Think → act → observe, until the task is done</td></tr>
+      <tr><td>Memory / state</td><td>What the agent knows so far: the conversation, tool results, saved facts</td><td>The growing message list; a store of user preferences</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Exam nuance:</b> “Workflow” and “agent” are not the same. In a <b>workflow</b> your code fixes the steps and the LLM fills them in. In an <b>agent</b> the LLM chooses the steps. Use the simplest design that works: agents cost more, are slower and are harder to test.</div>
+  <details class="think"><summary>A support bot always classifies the ticket, then retrieves the matching policy, then drafts a reply. Is it an agent?</summary><div>No, it is a workflow (a chain). The order of steps is fixed in code, and the LLM never decides what to do next. It would become an agent if the model could choose, for example, to look up the customer’s order first, ask a follow-up question, or stop early.</div></details>
+  <details class="think"><summary>Why not make every LLM feature an agent?</summary><div>Each extra loop means more LLM calls: more cost, more waiting, and more chances to go wrong. Agents are also less predictable, which makes them harder to test. Choose an agent only when you can’t know the steps in advance.</div></details>
+</div>
+</section>
+
+<!-- ============ TOOL CALLING ============ -->
+<section class="band alt" id="ag-tools">
+<div class="wrap">
+  <p class="kicker">Step 1 of becoming an agent</p>
+  <h2>Tool calling (function calling)</h2>
+  <p class="lede">The model never runs code. It writes a structured <b>request</b> to use a tool; <b>your application</b> runs it and hands the result back.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A restaurant. The <b>menu</b> lists the dishes with short descriptions: these are the tool definitions. The customer (the model) writes an <b>order slip</b> naming a dish and its options: the tool name and arguments. The <b>kitchen</b> (your code) cooks it, and the waiter brings the plate back: the tool result. The customer never walks into the kitchen.</p></div>
+
+  <div class="panel">
+    <div class="split">
+      <div class="dia"><svg id="tcSvg" viewBox="0 0 560 360" role="img" aria-label="Sequence of messages between user, your app, the LLM and a weather API"></svg></div>
+      <div>
+        <p class="kicker" id="tcTitle"></p>
+        <p id="tcNote"></p>
+        <div class="log" id="tcLog" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="ctrl" id="tcCtrl"></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>What the model is shown: a tool definition</h3>
+<pre class="code">{
+  <span class="k">"name"</span>: "get_weather",
+  <span class="k">"description"</span>: "Get the forecast for a city.
+      Use when the user asks about weather or rain.",
+  <span class="k">"parameters"</span>: {          <span class="c">// a JSON Schema</span>
+    "type": "object",
+    "properties": {
+      "city": {"type": "string"},
+      "day":  {"type": "string",
+               "enum": ["today", "tomorrow"]}
+    },
+    "required": ["city"]
+  }
+}</pre>
+      <p class="note">The model reads the <b>name</b>, the <b>description</b> and the <b>parameter schema</b>. The description is the main signal for <i>when</i> to use a tool, so write it like documentation for a new colleague.</p>
+    </div>
+    <div>
+      <h3>Key points</h3>
+      <ul>
+        <li><b>The model proposes; your code executes.</b> The reply contains a tool name and arguments (as JSON) and nothing has happened yet.</li>
+        <li>The result goes back as a <b>tool message</b> linked to the call’s id, then the model continues.</li>
+        <li><b>Tool choice</b> can be <i>auto</i> (model decides), <i>required</i> (must call some tool), a <i>specific tool</i>, or <i>none</i>.</li>
+        <li><b>Parallel tool calls:</b> one reply can ask for several tools at once, such as the weather in Pune and in Mumbai.</li>
+        <li>Arguments can be wrong or invented. <b>Validate them against the schema</b> and send errors back as the tool result, so the model can correct itself.</li>
+        <li>Tools with side effects (send an email, issue a refund) should need <b>confirmation</b> from a person.</li>
+        <li>Retrieval can be a tool too: a <code>search_docs</code> tool turns RAG into <b>agentic RAG</b>, where the model decides when and what to search.</li>
+      </ul>
+    </div>
+  </div>
+  <details class="think"><summary>The model “calls” a <code>send_email</code> tool. Who actually sends the email?</summary><div>Your application does. The model only produced a request such as <code>{"name": "send_email", "arguments": {...}}</code>. Your code decides whether to run it, runs it, and reports back. That is also where you add permission checks and confirmations.</div></details>
+  <details class="think"><summary>An agent with 40 tools keeps picking the wrong one. Name two fixes.</summary><div>Write clearer, non-overlapping descriptions (say when to use each tool and when not to). Give each agent fewer tools, for example by routing to specialist agents that each hold a small set. Examples of correct use in the prompt also help.</div></details>
+</div>
+</section>
+
+<!-- ============ AGENT LOOP ============ -->
+<section class="band" id="ag-loop">
+<div class="wrap">
+  <p class="kicker">Tool calling, repeated</p>
+  <h2>The agent loop</h2>
+  <p class="lede">An agent repeats one cycle: <b>think</b> about what to do, <b>act</b> by calling a tool, <b>observe</b> the result. It stops when the goal is met or a limit is hit. This reason-then-act pattern is often called <b>ReAct</b>.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A detective on a case. Look at the clues so far, pick the next lead, check it, update the theory, and repeat until the case is closed. A sensible detective also knows when to stop: after too many dead ends, they hand the case to someone else rather than chase leads forever.</p></div>
+
+  <div class="panel">
+    <p><b>Task:</b> “My laptop keeps crashing. If it is still under warranty, raise a repair ticket.” <span class="muted">Tools: <code>lookup_device</code>, <code>check_warranty</code>, <code>create_ticket</code>, <code>search_kb</code>.</span></p>
+    <div class="seg" id="loopSeg" role="group" aria-label="Choose a scenario"></div>
+    <div class="split" style="margin-top:12px">
+      <div class="dia"><svg id="loopSvg" viewBox="0 0 440 380" role="img" aria-label="The think, act, observe loop"></svg></div>
+      <div>
+        <p id="loopMeta"></p>
+        <div class="log" id="loopLog" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="ctrl" id="loopCtrl"></div>
+    <p class="note" id="loopLesson"></p>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>The loop in a few lines</h3>
+<pre class="code">messages = [system_prompt, user_message]
+for step in range(MAX_STEPS):    <span class="c"># hard stop</span>
+    reply = llm(messages, tools)
+    if not reply.tool_calls:
+        return reply.text        <span class="c"># done</span>
+    messages.append(reply)
+    for call in reply.tool_calls:
+        result = run_tool(call)  <span class="c"># YOUR code</span>
+        messages.append(
+            tool_result(call.id, result))
+return "Step limit reached"      <span class="c"># escalate</span></pre>
+    </div>
+    <div>
+      <h3>Memory, planning and stopping</h3>
+      <ul>
+        <li><b>Short-term memory</b> is the message list itself. It grows every loop, and the <b>whole list is sent again on every call</b>, so later steps cost more and can overflow the context window. Fixes: trim or summarise old steps.</li>
+        <li><b>Long-term memory</b> lives outside the prompt (a database or vector store), such as user preferences remembered across sessions.</li>
+        <li><b>ReAct</b> decides one step at a time. <b>Plan-and-execute</b> writes a full plan first, then works through it, re-planning if something fails. <b>Reflection</b> asks the model to critique its own result before finishing.</li>
+        <li><b>Stop conditions:</b> a final answer (no tool call), a step limit, a time or cost budget, or a hand-off to a human.</li>
+      </ul>
+    </div>
+  </div>
+  <details class="think"><summary>A tool raises an error. Should your code crash, or tell the model?</summary><div>Usually tell the model: return the error text as the tool result (“Serial must start with BL-”). The model can then fix its arguments and retry. Crash only for errors the model can’t fix, and always keep the step limit so retries can’t go on forever.</div></details>
+  <details class="think"><summary>Why does step 8 of an agent cost more than step 1?</summary><div>Each call re-sends the entire history: instructions, the question and every earlier tool call and result. The prompt keeps growing, so each step uses more tokens than the one before.</div></details>
+</div>
+</section>
+
+<!-- ============ LANGCHAIN & LANGGRAPH ============ -->
+<section class="band alt" id="ag-frameworks">
+<div class="wrap">
+  <p class="kicker">Frameworks</p>
+  <h2>LangChain and LangGraph</h2>
+  <p class="lede">You can write the loop yourself. Frameworks give you ready-made parts: <b>LangChain</b> for building blocks and simple chains, and <b>LangGraph</b> for agents built as graphs, with loops, branches and saved state.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p><b>LangChain</b> is a box of LEGO bricks: model, prompt, retriever, tool and output parser snap together in a line. <b>LangGraph</b> is a metro map. Stations (<b>nodes</b>) do the work, tracks (<b>edges</b>) connect them, and junctions (<b>conditional edges</b>) pick the next track. Every passenger carries one ticket (the <b>state</b>) that each station stamps. Trains may go round a loop, and a <b>checkpoint</b> records where everyone is, so a journey can pause and resume later.</p></div>
+
+  <div class="panel">
+    <p><b>A LangGraph agent answering:</b> “Where is my order A17?”</p>
+    <div class="split">
+      <div class="dia"><svg id="lgSvg" viewBox="0 0 520 330" role="img" aria-label="LangGraph graph: start, agent node, tools node, end"></svg></div>
+      <div>
+        <p class="kicker" id="lgTitle"></p>
+        <p id="lgNote"></p>
+        <p class="small muted" style="margin-bottom:4px">State (what every node reads and updates)</p>
+        <div class="state" id="lgState" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="ctrl" id="lgCtrl"></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>LangChain: a chain is a straight line</h3>
+<pre class="code"><span class="c"># prompt → model → parser, joined by | (LCEL)</span>
+prompt = ChatPromptTemplate.from_template(
+    "Summarise in one line: {text}")
+chain = prompt | llm | StrOutputParser()
+chain.invoke({"text": report})
+
+<span class="c"># giving a model tools</span>
+llm_with_tools = llm.bind_tools([get_order])</pre>
+      <h3>LangGraph: the agent loop as a graph</h3>
+<pre class="code">g = StateGraph(MessagesState) <span class="c"># state: messages</span>
+g.add_node("agent", call_model)      <span class="c"># LLM</span>
+g.add_node("tools", ToolNode(tools))
+g.add_edge(START, "agent")
+g.add_conditional_edges(             <span class="c"># tools</span>
+    "agent", tools_condition)        <span class="c"># or END</span>
+g.add_edge("tools", "agent")         <span class="c"># loop</span>
+app = g.compile(checkpointer=MemorySaver())
+
+app.invoke(
+  {"messages": [("user", "Where is A17?")]},
+  {"configurable": {"thread_id": "user-42"}})</pre>
+      <p class="note">You don’t need to memorise the code. Know what each piece is for: <b>state</b>, <b>nodes</b>, <b>edges</b>, <b>conditional edges</b>, <b>checkpointer</b> and <b>thread_id</b>.</p>
+    </div>
+    <div>
+      <h3>Which one when?</h3>
+      <table class="rule stack">
+        <thead><tr><th></th><th>LangChain</th><th>LangGraph</th></tr></thead>
+        <tbody>
+          <tr><td>Shape</td><td>A line: A → B → C</td><td>A graph: nodes and edges, loops and branches allowed</td></tr>
+          <tr><td>Good for</td><td>RAG pipelines, prompt → model → parser, simple tool use</td><td>Agents, long multi-step tasks, multi-agent systems</td></tr>
+          <tr><td>State</td><td>Passed from one step to the next</td><td>One shared state object that every node reads and updates</td></tr>
+          <tr><td>Pause &amp; resume</td><td>Not built in</td><td>A <b>checkpointer</b> saves state after each step, per <b>thread_id</b></td></tr>
+          <tr><td>Human approval</td><td>You build it yourself</td><td>Built in: <b>interrupt</b> before a node and wait for a person</td></tr>
+        </tbody>
+      </table>
+      <p>They work together: LangChain supplies the models, tools and retrievers, and LangGraph arranges them. LangGraph also ships a prebuilt ReAct agent (<code>create_react_agent</code>), and LangChain’s newer agent helpers run on LangGraph underneath.</p>
+    </div>
+  </div>
+  <details class="think"><summary>Your agent must stop before issuing a refund and wait, maybe for hours, until a manager approves. Which LangGraph features do you need?</summary><div>An <b>interrupt</b> before the refund node (human-in-the-loop) and a <b>checkpointer</b> so the state survives while you wait. When the manager approves, you resume the same run using its <b>thread_id</b>.</div></details>
+  <details class="think"><summary>Why can’t a plain chain express an agent?</summary><div>A chain flows one way, start to finish. An agent needs a <b>cycle</b> (agent → tools → agent …) and a <b>branch</b> that decides whether to loop again or stop. Those are exactly a graph’s conditional edges and loops.</div></details>
+</div>
+</section>
+
+<!-- ============ MULTI-AGENT ============ -->
+<section class="band" id="ag-multi">
+<div class="wrap">
+  <p class="kicker">Many agents, one task</p>
+  <h2>Multi-agent systems</h2>
+  <p class="lede">Instead of one agent with 30 tools and a huge prompt, split the work among <b>specialists</b>, each with a focused prompt and a few tools, and coordinate them.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p>A hospital. The triage nurse (the <b>supervisor</b>) hears your problem, sends you to the right specialist, collects their findings and decides what happens next. The cardiologist doesn’t need to know dermatology. But every hand-off is a chance for a detail to get lost, which is why hospitals write things down.</p></div>
+
+  <div class="panel">
+    <p><b>Task:</b> “Write a one-page brief on why our app’s sign-ups dropped last week.”</p>
+    <div class="seg" id="maSeg" role="group" aria-label="Choose a pattern"></div>
+    <div class="split" style="margin-top:12px">
+      <div class="dia"><svg id="maSvg" viewBox="0 0 540 330" role="img" aria-label="Agents passing messages"></svg></div>
+      <div>
+        <p class="kicker" id="maTitle"></p>
+        <div class="msg r-llm" id="maMsg"></div>
+        <p class="note" id="maLesson"></p>
+      </div>
+    </div>
+    <div class="ctrl" id="maCtrl"></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>Common patterns</h3>
+      <table class="rule stack">
+        <thead><tr><th>Pattern</th><th>How it works</th><th>Trade-off</th></tr></thead>
+        <tbody>
+          <tr><td>Supervisor (orchestrator–workers)</td><td>A manager agent assigns sub-tasks to workers and combines the results</td><td>Easy to control and trace; the supervisor is a bottleneck</td></tr>
+          <tr><td>Sequential pipeline</td><td>Agents run in a fixed order, each passing its output on</td><td>Predictable; can’t go back when a later step finds a gap</td></tr>
+          <tr><td>Network (hand-offs)</td><td>Any agent can hand control directly to another</td><td>Flexible; harder to trace and can bounce around</td></tr>
+          <tr><td>Hierarchical</td><td>Supervisors of supervisors, for big teams of agents</td><td>Scales up; adds more layers and more calls</td></tr>
+          <tr><td>Generator + critic</td><td>One agent drafts, another reviews and asks for fixes</td><td>Better quality; more rounds, more cost</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Why split, and what it costs</h3>
+      <ul>
+        <li><b>Gains:</b> focused prompts, fewer tools per agent (better tool choice), separate permissions, work in parallel, a cheaper model for simple roles.</li>
+        <li><b>Costs:</b> more LLM calls, more tokens and waiting; information lost in hand-offs; harder debugging; agents that disagree or loop.</li>
+        <li><b>Rule of thumb:</b> start with one agent. Split only when one prompt or tool list is overloaded, or the task falls into clearly separate parts.</li>
+      </ul>
+    </div>
+  </div>
+  <details class="think"><summary>Supervisor pattern: the writer’s brief ignores the key finding that only Android users were affected. Where do you look first?</summary><div>At the hand-off message from the supervisor to the writer. Each agent sees only what it is passed. If the supervisor summarised the findings and dropped “Android only”, the writer never knew. Pass the key facts explicitly, or give the writer access to the shared state.</div></details>
+</div>
+</section>
+
+<!-- ============ MCP ============ -->
+<section class="band alt" id="ag-mcp">
+<div class="wrap">
+  <p class="kicker">Connecting tools in a standard way</p>
+  <h2>MCP: the Model Context Protocol</h2>
+  <p class="lede">MCP is an <b>open standard</b>, introduced by Anthropic in late 2024, for connecting AI applications to tools and data. Wrap a system once as an <b>MCP server</b>, and any MCP-compatible app can use it.</p>
+
+  <div class="analogy"><b>Real-life analogy</b><p><b>USB-C for AI apps.</b> Before USB, every gadget came with its own special plug and cable. Now one port fits keyboards, drives and screens. MCP is one standard “port”: any app with an MCP client can plug into any MCP server, whether it fronts GitHub, a database, Google Drive or your own HR system.</p></div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">Why a standard helps: count the integrations</h3>
+    <div class="ctrl">
+      <label class="rng"><span>AI apps: <b id="mcpNA"></b></span><input type="range" id="mcpA" min="1" max="6" value="3"></label>
+      <label class="rng"><span>Tools and data sources: <b id="mcpNT"></b></span><input type="range" id="mcpT" min="1" max="8" value="4"></label>
+      <div class="seg" id="mcpSeg" role="group" aria-label="With or without MCP"></div>
+    </div>
+    <div class="dia"><svg id="mcpSvg" viewBox="0 0 640 300" role="img" aria-label="Apps connected to tools"></svg></div>
+    <p id="mcpCount"></p>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <h3 style="margin-top:0">One tool call, through MCP</h3>
+    <div class="split">
+      <div class="dia"><svg id="mseqSvg" viewBox="0 0 560 380" role="img" aria-label="Messages between user, host app, MCP client and MCP server"></svg></div>
+      <div>
+        <p class="kicker" id="mseqTitle"></p>
+        <p id="mseqNote"></p>
+        <pre class="code" id="mseqJson"></pre>
+      </div>
+    </div>
+    <div class="ctrl" id="mseqCtrl"></div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>Three roles</h3>
+      <table class="rule stack">
+        <thead><tr><th>Role</th><th>What it is</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Host</td><td>The AI application the user works in; it runs the LLM</td><td>A desktop chat app, an IDE assistant, your own agent</td></tr>
+          <tr><td>Client</td><td>A connector inside the host; one client per server</td><td>The host’s link to the “Files” server</td></tr>
+          <tr><td>Server</td><td>A program that exposes tools, resources and prompts</td><td>A GitHub server, a database server, a local files server</td></tr>
+        </tbody>
+      </table>
+      <h3>Three things a server can offer</h3>
+      <table class="rule stack">
+        <thead><tr><th>Primitive</th><th>Who controls it</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Tools</td><td>The <b>model</b> decides to call them</td><td><code>create_issue</code>, <code>run_query</code></td></tr>
+          <tr><td>Resources</td><td>The <b>application</b> reads them as context</td><td>A file’s contents, a database schema</td></tr>
+          <tr><td>Prompts</td><td>The <b>user</b> picks them</td><td>A “summarise this pull request” template</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Exam nuances</h3>
+      <ul>
+        <li><b>MCP does not replace tool calling.</b> The LLM still emits tool calls. MCP standardises how the app <b>discovers</b> tools (<code>tools/list</code>) and <b>runs</b> them (<code>tools/call</code>) when they live in another program.</li>
+        <li><b>MCP vs a normal API:</b> each API has its own shape. MCP servers all speak the same protocol and <b>describe themselves</b>, so an app can find out at runtime what a server offers.</li>
+        <li>Messages use <b>JSON-RPC 2.0</b>. Connections start with an <b>initialize</b> handshake where both sides agree on a version and capabilities.</li>
+        <li><b>Transports:</b> <i>stdio</i> for a local server running as a subprocess; <i>Streamable HTTP</i> for a remote server.</li>
+        <li><b>An MCP server is not an agent.</b> It offers capabilities; the host and its LLM decide when to use them.</li>
+        <li><b>Security:</b> a server runs with whatever access you give it. Install only trusted servers, grant least privilege, and ask the user before risky calls. Tool descriptions and results can carry <b>prompt injection</b>.</li>
+      </ul>
+    </div>
+  </div>
+  <details class="think"><summary>A company has 5 internal systems and 3 AI apps. How many integrations does it need without MCP, and how many pieces with MCP?</summary><div>Without a standard, each app needs its own connector to each system: 3 × 5 = 15. With MCP, each system gets one server (5) and each app one client implementation (3): 8 pieces, and adding a sixth system means writing just one more server.</div></details>
+</div>
+</section>
+
+<!-- ============ GUARDRAILS ============ -->
+<section class="band" id="ag-guard">
+<div class="wrap">
+  <h2>When agents go wrong</h2>
+  <p class="lede">Agents fail in recognisable ways. Know the symptom, the usual cause and the standard fix.</p>
+  <div class="analogy"><b>Real-life analogy</b><p>A new employee with a company card. You give them a clear job description, a spending limit, a short list of approved suppliers, and a rule to check with a manager before anything big. You don’t take the card away; you put guardrails around it.</p></div>
+  <table class="rule stack">
+    <thead><tr><th>Symptom</th><th>Usual cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Loops forever, burns the budget</td><td>No stop condition, unclear goal, a tool that keeps failing</td><td>Step limit, cost or time budget, loop detection, hand-off to a human</td></tr>
+      <tr><td>Picks the wrong tool</td><td>Vague or overlapping descriptions, too many tools</td><td>Clear descriptions, fewer tools per agent, route to specialists</td></tr>
+      <tr><td>Invents arguments (an order id nobody gave)</td><td>Missing information, no validation</td><td>Validate against the schema; ask the user for missing details</td></tr>
+      <tr><td>Takes a risky action</td><td>No approval step for side effects</td><td>Human-in-the-loop approval, read-only by default, confirmations</td></tr>
+      <tr><td>Obeys instructions hidden in a web page or tool result</td><td>Prompt injection</td><td>Treat tool output as data, not orders; least privilege; isolate untrusted content</td></tr>
+      <tr><td>Loses track on long tasks</td><td>History too long for the context window</td><td>Summarise or trim history; keep state outside the prompt</td></tr>
+      <tr><td>Slow and expensive</td><td>Many LLM calls, big prompts</td><td>Use a workflow where steps are known; smaller models for simple steps; caching</td></tr>
+    </tbody>
+  </table>
+  <div class="tip"><b>Evaluating agents</b> means checking more than the final answer: did it <b>succeed</b> at the task, did it take a sensible <b>path</b> (right tools, right order, valid arguments), and how many <b>steps, tokens and seconds</b> did it use? See the <a href="#ev-practice">Evaluating LLM output</a> tab.</div>
+</div>
+</section>
+
+<!-- ============ AGENTS QUIZ ============ -->
+<section class="band alt" id="ag-quiz">
+<div class="wrap">
+  <h2>Quiz: agents and tool calling</h2>
+  <p class="lede">Scenario questions with near-miss options. Pick an answer to see whether it is right and why, or click <b>Show answer</b>.</p>
+  <div class="score" id="aqScore"></div>
+  <div class="qfilter seg" id="aqFilter" role="group" aria-label="Filter by topic"></div>
+  <div id="aqList"></div>
+  <button class="btn" id="aqReset">Clear my answers</button>
+</div>
+</section>
+
+<!-- ============ AGENTS REVISION ============ -->
+<section class="band" id="ag-rev">
+<div class="wrap">
+  <h2>Revision sheet</h2>
+  <div class="split">
+    <div>
+      <h3>Twelve things to remember</h3>
+      <ol class="rev">
+        <li>Agent = model + instructions + tools + a loop + memory. The model chooses the next step.</li>
+        <li>Workflow: code fixes the steps. Agent: the LLM decides them. Use the simplest design that works.</li>
+        <li>Tool calling: the model outputs a tool name and JSON arguments; your application runs the tool and returns the result.</li>
+        <li>A tool definition has a name, a description and a JSON Schema for its parameters. The description drives tool choice.</li>
+        <li>Validate arguments, return errors as tool results, and require approval for side effects.</li>
+        <li>The agent loop (ReAct): think → act → observe, until a final answer or a stop condition.</li>
+        <li>The full history is re-sent each step: cost rises and the context window fills. Trim or summarise.</li>
+        <li>Short-term memory = the message list; long-term memory = an external store.</li>
+        <li>LangChain: building blocks and straight-line chains (prompt | model | parser).</li>
+        <li>LangGraph: state + nodes + edges + conditional edges; allows loops; a checkpointer gives pause/resume per thread_id and human-in-the-loop interrupts.</li>
+        <li>Multi-agent: supervisor, pipeline, network, hierarchical, generator–critic. Gains from specialisation; costs in calls, latency and lost context.</li>
+        <li>MCP: an open standard (host, client, server; tools, resources, prompts; JSON-RPC; stdio or Streamable HTTP). It turns N×M custom integrations into N+M and does not replace tool calling.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Glossary</h3>
+      <input type="search" id="agGlQ" placeholder="Search terms, for example checkpointer" aria-label="Search agents glossary">
+      <div class="gl" id="agGl" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+</section>
+</main>
+</div>

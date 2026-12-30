@@ -23,6 +23,8 @@ function rng(seed) { // mulberry32: repeatable "random" numbers
 const steppers = [];
 function stepper(ctrlId, n, render) {
   const el = document.getElementById(ctrlId);
+  const old = steppers.findIndex((s) => s.el === el); // re-created (e.g. a new scenario): drop the old one
+  if (old >= 0) { steppers[old].stop(); steppers.splice(old, 1); }
   el.innerHTML = `<button class="btn prev">Prev</button><button class="btn pri next">Next</button><button class="btn play">Play</button><span class="count"></span><div class="dots">${Array.from({ length: n }, (_, k) => `<button aria-label="Step ${k + 1}"></button>`).join('')}</div>`;
   const prev = $('.prev', el), next = $('.next', el), play = $('.play', el), count = $('.count', el);
   const dots = $$('.dots button', el);
