@@ -448,12 +448,30 @@ function initQuiz({ id, pre, bank: Q, topics, key, saved }) {
 }
 
 // ---------- glossary (one per tab) ----------
-function initGlossary(inputId, listId, terms) {
+// Name of the place a link leads to, e.g. "Tool calling › Key points": the
+// chapter's sidebar name, then the sub-heading, with the tab first when it's another tab.
+function placeName(id, fromEl) {
+  const el = document.getElementById(id);
+  if (!el) return '';
+  const section = el.closest('section');
+  const navLink = section && document.querySelector(`.toc a[href="#${section.id}"]`);
+  const chapter = navLink ? navLink.textContent.trim() : '';
+  const heading = el.matches('section') ? '' : el.textContent.replace(/^\d+\.\s*/, '').trim();
+  const pane = el.closest('.pane');
+  const tab = pane && pane !== fromEl.closest('.pane') && document.querySelector(`#tabbar [data-tab="${pane.dataset.tab}"]`);
+  return [tab && tab.textContent, chapter, heading].filter(Boolean).join(' › ');
+}
+
+function initGlossary(inputId, listId, terms, links) {
   const input = document.getElementById(inputId), box = document.getElementById(listId);
   const draw = () => {
     const f = input.value.trim().toLowerCase();
     const items = terms.filter(([t, d]) => !f || t.toLowerCase().includes(f) || d.toLowerCase().includes(f));
-    box.innerHTML = items.length ? items.map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('') : '<p class="muted">No matching term.</p>';
+    box.innerHTML = items.length ? items.map(([t, d]) => {
+      const id = links && links[t];
+      if (!id) return `<div><b>${esc(t)}</b>${esc(d)}</div>`;
+      return `<div><b><a class="term" href="#${id}">${esc(t)}</a></b>${esc(d)}<span class="dest">Explained in: ${esc(placeName(id, box))}</span></div>`;
+    }).join('') : '<p class="muted">No matching term.</p>';
   };
   input.addEventListener('input', draw);
   draw();
@@ -475,6 +493,7 @@ function initNav() {
 }
 
 // ---------- top tabs: RAG / Agents / Evaluating LLMs ----------
+let TabNav = null; // set by initTabs: { show(tab), current() }
 function initTabs() {
   const panes = $$('.pane'), tabs = $$('#tabbar [data-tab]');
   const where = {}; // scroll position remembered per tab
@@ -501,11 +520,13 @@ function initTabs() {
     if (!pane) return null;
     const switched = pane.dataset.tab !== cur;
     if (switched) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
-    // Glide within a tab; jump when the tab changed or the page is just opening.
-    target.scrollIntoView({ behavior: switched || firstLoad === true ? 'instant' : 'smooth' });
+    // Glide within a tab; jump when the tab changed, the page is just opening,
+    // or the reader's system asks for reduced motion.
+    target.scrollIntoView({ behavior: switched || firstLoad === true || reduce ? 'instant' : 'smooth' });
     return target;
   };
   addEventListener('hashchange', () => fromHash(false));
+  TabNav = { show: (t) => { if (t !== cur) { where[cur] = scrollY; show(t); } }, current: () => cur };
   show('rag');
   const target = fromHash(true);
   if (target) {
@@ -517,4 +538,54 @@ function initTabs() {
     document.fonts?.ready.then(again);
     setTimeout(again, 500);
   }
+}
+
+// ---------- revision sheet and glossary: jump to a topic, then come back ----------
+// Clicking a topic link (a.go) or a glossary term (a.term) scrolls to where it is
+// taught and briefly highlights it. A "Back to revision" button then returns
+// to the exact spot you left, so you can carry on revising.
+function initGoLinks() {
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'backbtn';
+  back.hidden = true;
+  back.textContent = '↩ Back to revision';
+  document.body.append(back);
+  let from = null; // { tab, y } where the reader clicked
+
+  const flash = (el) => {
+    const h = el.matches('section') ? el.querySelector('h1, h2') : el;
+    h.classList.remove('flash');
+    void h.offsetWidth; // restart the animation if it is already running
+    h.classList.add('flash');
+  };
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a.go, a.term');
+    if (!a) return;
+    const id = a.getAttribute('href').slice(1);
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    from = { tab: TabNav.current(), y: scrollY };
+    // Changing the hash adds a history entry (so the browser's Back works too)
+    // and the tab code scrolls there, switching tabs if needed.
+    if (location.hash === '#' + id) el.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' });
+    else location.hash = id;
+    flash(el);
+    back.hidden = false;
+  });
+
+  back.addEventListener('click', () => {
+    if (!from) return;
+    TabNav.show(from.tab);
+    const rev = document.querySelector(`.pane[data-tab="${from.tab}"] section[id$="rev"], .pane[data-tab="${from.tab}"] section#revision`);
+    if (rev) history.pushState(null, '', '#' + rev.id);
+    scrollTo({ top: from.y, behavior: 'instant' });
+    back.hidden = true;
+    from = null;
+  });
+  // Moving on elsewhere (tabs, sidebar) or pressing Esc puts the button away.
+  document.addEventListener('click', (e) => { if (e.target.closest('#tabbar a, .toc a')) back.hidden = true; });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') back.hidden = true; });
 }

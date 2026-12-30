@@ -6,7 +6,7 @@
   <p class="lede">A RAG answer can go wrong in two places: the retriever fetched the wrong chunks, or the LLM misused the right ones. Good evaluation scores the two halves separately, so you know which one to fix.</p>
   <div class="analogy"><b>Real-life analogy</b><p>Grading an <b>open-book exam</b>. First ask: did the student open the right pages? (retrieval). Then: did they write only what those pages say, without inventing? (faithfulness). Finally: did they answer the question that was actually asked? (answer relevance). A student can fail any one of these while passing the others, so a single overall mark hides <i>why</i> they lost points.</p></div>
 
-  <h3>1. Start with a golden test set</h3>
+  <h3 id="eval-golden">1. Start with a golden test set</h3>
   <div class="split">
     <div>
       <p>A <b>golden dataset</b> is a fixed list of realistic questions, each with the <b>chunk(s) that contain the answer</b> and, ideally, a <b>reference answer</b>. 50 to 200 questions is a typical start.</p>
@@ -21,7 +21,7 @@
     </div>
   </div>
 
-  <h3>2. Retrieval metrics: did we fetch the right chunks?</h3>
+  <h3 id="eval-retrieval">2. Retrieval metrics: did we fetch the right chunks?</h3>
   <div class="cols2">
     <div><b>Hit rate@k</b>: in what share of questions did <i>at least one</i> correct chunk appear in the top k? “Did the right page make it onto the desk at all?”</div>
     <div><b>Recall@k</b>: of all the correct chunks for a question, what share was retrieved? Matters when the answer needs several chunks.</div>
@@ -41,7 +41,7 @@
     <div class="cols2" id="evCompare"></div>
   </div>
 
-  <h3>3. Generation metrics: did the LLM use the chunks well?</h3>
+  <h3 id="eval-generation">3. Generation metrics: did the LLM use the chunks well?</h3>
   <p><b>Faithfulness</b> (also called <b>groundedness</b>) checks every claim in the answer against the retrieved context. The usual recipe: split the answer into individual claims, check each one, and score the share that is supported.</p>
   <div class="panel">
     <div class="faith" id="fStage"></div>
@@ -54,7 +54,7 @@
     <div><b>Context recall</b>: did retrieval bring <i>everything</i> needed for the reference answer? Also needs a reference. Low context recall often explains low faithfulness.</div>
   </div>
 
-  <h3>4. The RAG triad: three checks, three relationships</h3>
+  <h3 id="eval-triad">4. The RAG triad: three checks, three relationships</h3>
   <div class="split">
     <div class="panel">
       <svg id="triSvg" viewBox="0 0 460 370" role="img" aria-label="RAG triad: question, context and answer"></svg>
@@ -71,7 +71,7 @@
     </div>
   </div>
 
-  <h3>5. Who does the grading?</h3>
+  <h3 id="eval-graders">5. Who does the grading?</h3>
   <table class="rule stack">
     <thead><tr><th>Grader</th><th>How</th><th>Good</th><th>Watch out</th></tr></thead>
     <tbody>

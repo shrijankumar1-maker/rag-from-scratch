@@ -69,7 +69,7 @@
 
   <div class="split" style="margin-top:28px">
     <div>
-      <h3>What an LLM already knows, and what it does not</h3>
+      <h3 id="why-limits">What an LLM already knows, and what it does not</h3>
       <p>A large language model (LLM) learns from a huge pile of text up to a <b>knowledge cutoff</b> date. Everything it “knows” is squeezed into its weights. This is called <b>parametric memory</b>: knowledge stored inside the model’s parameters. That leaves four gaps:</p>
       <ul>
         <li><b>Stale knowledge.</b> Anything after the cutoff is missing.</li>
@@ -82,7 +82,7 @@
       <div class="analogy"><b>Real-life analogy</b><p>An LLM alone sits a <b>closed-book exam</b>: it can only write what it remembers, and if it does not remember it may bluff. RAG makes it an <b>open-book exam</b>. The student (LLM) still does the reading and writing; the retriever is the index at the back of the textbook that points to the right page. Better still, the textbook can be swapped for this year’s edition without re-teaching the student.</p></div>
     </div>
     <div>
-      <h3>RAG or fine-tuning?</h3>
+      <h3 id="why-finetune">RAG or fine-tuning?</h3>
       <p>Both “customise” an LLM, but they solve different problems.</p>
       <table class="rule stack">
         <thead><tr><th></th><th>RAG</th><th>Fine-tuning</th></tr></thead>
@@ -95,7 +95,7 @@
         </tbody>
       </table>
       <div class="tip"><b>Remember.</b> Fine-tuning changes <i>how</i> the model talks; RAG changes <i>what</i> it can talk about. They can be combined.</div>
-      <h3>Why not paste every document into the prompt?</h3>
+      <h3 id="why-not-paste">Why not paste every document into the prompt?</h3>
       <p>The prompt has a size limit (the <b>context window</b>). Bigger prompts cost more and are slower. Models also get worse at finding the one useful fact in a very long prompt. RAG sends only the few pieces that matter.</p>
     </div>
   </div>
@@ -121,7 +121,7 @@
 
   <div class="split" style="margin-top:24px">
     <div>
-      <h3>Phase 1: indexing (offline, “ingestion”)</h3>
+      <h3 id="pipe-index">Phase 1: indexing (offline, “ingestion”)</h3>
       <ol>
         <li><b>Load</b> documents (PDF, web pages, Word, databases) and extract clean text.</li>
         <li><b>Chunk</b>: split the text into small pieces.</li>
@@ -131,7 +131,7 @@
       <p>This runs once, and again only for documents that are added or changed.</p>
     </div>
     <div>
-      <h3>Phase 2: retrieval and generation (online)</h3>
+      <h3 id="pipe-query">Phase 2: retrieval and generation (online)</h3>
       <ol>
         <li><b>Embed the question</b> with the <i>same</i> embedding model.</li>
         <li><b>Search</b> the vector database for the closest chunk vectors.</li>
@@ -164,7 +164,7 @@
       </ul>
     </div>
     <div>
-      <h3>The chunk-size trade-off</h3>
+      <h3 id="chunk-size">The chunk-size trade-off</h3>
       <ul>
         <li><b>Too small</b> (one sentence): loses context. “It cannot be carried over.” What is “it”?</li>
         <li><b>Too large</b> (whole sections): diluted meaning, more irrelevant text in the prompt, fewer chunks fit.</li>
@@ -175,7 +175,7 @@
   </div>
 
   <div class="analogy"><b>Real-life analogy</b><p>Turning a textbook into <b>revision flashcards</b>. One card holding a whole chapter is useless: you cannot find anything on it. One card saying only “Yes, always.” is useless too: always what? Good cards hold one complete idea. Overlap is like the overlapping edges of photos stitched into a panorama: nothing important disappears in the seam.</p></div>
-  <h3>Chunking playground</h3>
+  <h3 id="chunk-play">Chunking playground</h3>
   <p>The handbook below is split live. Each colour is one chunk; <b>striped text is overlap</b> (it belongs to two chunks). Small numbered tags mark where each chunk starts.</p>
   <div class="panel">
     <div class="seg" id="chStrat" role="group" aria-label="Chunking strategy"></div>
@@ -192,7 +192,7 @@
     </div>
   </div>
 
-  <h3>The six strategies at a glance</h3>
+  <h3 id="chunk-types">The six strategies at a glance</h3>
   <table class="rule stack">
     <thead><tr><th>Strategy</th><th>Cuts where…</th><th>Good</th><th>Watch out</th></tr></thead>
     <tbody>
@@ -234,7 +234,7 @@
 
   <div class="split" style="margin-top:24px">
     <div>
-      <h3>What you must know about embeddings</h3>
+      <h3 id="emb-facts">What you must know about embeddings</h3>
       <ul>
         <li><b>Fixed length.</b> A 3-word query and a 300-word chunk both become, say, 384 numbers. Length of text does not change the number of dimensions.</li>
         <li><b>Typical sizes:</b> 384 (all-MiniLM-L6-v2), 768 (BERT-base style models), 1,536 (OpenAI text-embedding-3-small), 3,072 (text-embedding-3-large). More dimensions can hold finer detail but cost more storage and compute.</li>
@@ -246,7 +246,7 @@
       </ul>
     </div>
     <div>
-      <h3>Dense vs sparse vectors</h3>
+      <h3 id="emb-dense-sparse">Dense vs sparse vectors</h3>
       <table class="rule stack">
         <thead><tr><th></th><th>Dense (embeddings)</th><th>Sparse (keywords)</th></tr></thead>
         <tbody>
@@ -256,7 +256,7 @@
           <tr><td>Made by</td><td>A trained neural network</td><td>Counting words (TF-IDF, BM25)</td></tr>
         </tbody>
       </table>
-      <h3>Peek inside a toy embedding model</h3>
+      <h3 id="emb-toy">Peek inside a toy embedding model</h3>
       <p class="small muted">Our tiny hand-made model has 10 named directions. Type a sentence and see which way it points.</p>
       <input type="text" id="toyIn" value="My laptop crashed and I lost my password" aria-label="Sentence to embed">
       <div class="seg" id="toyPresets" style="margin:8px 0"></div>
@@ -265,7 +265,7 @@
   </div>
 
   <div class="analogy"><b>Real-life analogy</b><p>A <b>supermarket</b>. Products with similar uses sit near each other: pasta beside pasta sauce, shampoo far from bananas. An embedding is like a product’s aisle-and-shelf address in a gigantic “meaning supermarket” with hundreds of aisles. To find things like your question, walk to its address and look at the neighbouring shelves. The store’s layout is decided by one manager (the embedding model); use another store’s address and you end up in the wrong aisle.</p></div>
-  <h3>A map of meaning</h3>
+  <h3 id="emb-map">A map of meaning</h3>
   <p>Real embeddings have hundreds of dimensions, so we squash them to 2D to look at them (tools such as PCA, t-SNE and UMAP do this). Pick a query, or click anywhere on the map, to see its three nearest neighbours.</p>
   <div class="panel map">
     <div class="seg" id="mapQ" role="group" aria-label="Query sentence"></div>

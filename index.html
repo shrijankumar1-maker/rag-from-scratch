@@ -227,6 +227,18 @@ table.rule td:first-child{font-weight:600}
 ol.rev{padding-left:1.3em}
 ol.rev li{margin:6px 0}
 ol.rev li::marker{color:var(--acc);font-weight:800}
+/* links from the revision sheet and glossary to where a topic is taught */
+a.go{display:inline-block;margin:2px 4px 0 0;padding:1px 10px;border:1px solid var(--line);border-radius:999px;font-size:13.5px;font-weight:700;color:var(--acc);text-decoration:none;white-space:nowrap;background:var(--panel)}
+a.go::after{content:" →"}
+a.go:hover,a.go:focus-visible{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+.gl a.term{color:var(--ink);text-decoration:none}
+.gl a.term::after{content:" →";color:var(--acc)}
+.gl a.term:hover,.gl a.term:focus-visible{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.gl .dest{display:block;margin-top:2px;font-size:13px;color:var(--mute)}
+.backbtn{position:fixed;right:18px;bottom:18px;z-index:40;min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:var(--ink);color:var(--panel);font-weight:800;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.backbtn:hover{background:var(--acc);color:#fff}
+.flash{animation:flash 2.2s ease-out}
+@keyframes flash{0%,35%{background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:0 0 0 8px color-mix(in srgb,var(--acc) 22%,transparent)}100%{background:transparent;box-shadow:0 0 0 8px transparent}}
 
 /* better retrieval */
 .rrf{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:12px}
@@ -433,7 +445,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:28px">
     <div>
-      <h3>What an LLM already knows, and what it does not</h3>
+      <h3 id="why-limits">What an LLM already knows, and what it does not</h3>
       <p>A large language model (LLM) learns from a huge pile of text up to a <b>knowledge cutoff</b> date. Everything it “knows” is squeezed into its weights. This is called <b>parametric memory</b>: knowledge stored inside the model’s parameters. That leaves four gaps:</p>
       <ul>
         <li><b>Stale knowledge.</b> Anything after the cutoff is missing.</li>
@@ -446,7 +458,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <div class="analogy"><b>Real-life analogy</b><p>An LLM alone sits a <b>closed-book exam</b>: it can only write what it remembers, and if it does not remember it may bluff. RAG makes it an <b>open-book exam</b>. The student (LLM) still does the reading and writing; the retriever is the index at the back of the textbook that points to the right page. Better still, the textbook can be swapped for this year’s edition without re-teaching the student.</p></div>
     </div>
     <div>
-      <h3>RAG or fine-tuning?</h3>
+      <h3 id="why-finetune">RAG or fine-tuning?</h3>
       <p>Both “customise” an LLM, but they solve different problems.</p>
       <table class="rule stack">
         <thead><tr><th></th><th>RAG</th><th>Fine-tuning</th></tr></thead>
@@ -459,7 +471,7 @@ pre.code .k{color:var(--acc);font-weight:700}
         </tbody>
       </table>
       <div class="tip"><b>Remember.</b> Fine-tuning changes <i>how</i> the model talks; RAG changes <i>what</i> it can talk about. They can be combined.</div>
-      <h3>Why not paste every document into the prompt?</h3>
+      <h3 id="why-not-paste">Why not paste every document into the prompt?</h3>
       <p>The prompt has a size limit (the <b>context window</b>). Bigger prompts cost more and are slower. Models also get worse at finding the one useful fact in a very long prompt. RAG sends only the few pieces that matter.</p>
     </div>
   </div>
@@ -485,7 +497,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:24px">
     <div>
-      <h3>Phase 1: indexing (offline, “ingestion”)</h3>
+      <h3 id="pipe-index">Phase 1: indexing (offline, “ingestion”)</h3>
       <ol>
         <li><b>Load</b> documents (PDF, web pages, Word, databases) and extract clean text.</li>
         <li><b>Chunk</b>: split the text into small pieces.</li>
@@ -495,7 +507,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <p>This runs once, and again only for documents that are added or changed.</p>
     </div>
     <div>
-      <h3>Phase 2: retrieval and generation (online)</h3>
+      <h3 id="pipe-query">Phase 2: retrieval and generation (online)</h3>
       <ol>
         <li><b>Embed the question</b> with the <i>same</i> embedding model.</li>
         <li><b>Search</b> the vector database for the closest chunk vectors.</li>
@@ -528,7 +540,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       </ul>
     </div>
     <div>
-      <h3>The chunk-size trade-off</h3>
+      <h3 id="chunk-size">The chunk-size trade-off</h3>
       <ul>
         <li><b>Too small</b> (one sentence): loses context. “It cannot be carried over.” What is “it”?</li>
         <li><b>Too large</b> (whole sections): diluted meaning, more irrelevant text in the prompt, fewer chunks fit.</li>
@@ -539,7 +551,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   </div>
 
   <div class="analogy"><b>Real-life analogy</b><p>Turning a textbook into <b>revision flashcards</b>. One card holding a whole chapter is useless: you cannot find anything on it. One card saying only “Yes, always.” is useless too: always what? Good cards hold one complete idea. Overlap is like the overlapping edges of photos stitched into a panorama: nothing important disappears in the seam.</p></div>
-  <h3>Chunking playground</h3>
+  <h3 id="chunk-play">Chunking playground</h3>
   <p>The handbook below is split live. Each colour is one chunk; <b>striped text is overlap</b> (it belongs to two chunks). Small numbered tags mark where each chunk starts.</p>
   <div class="panel">
     <div class="seg" id="chStrat" role="group" aria-label="Chunking strategy"></div>
@@ -556,7 +568,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     </div>
   </div>
 
-  <h3>The six strategies at a glance</h3>
+  <h3 id="chunk-types">The six strategies at a glance</h3>
   <table class="rule stack">
     <thead><tr><th>Strategy</th><th>Cuts where…</th><th>Good</th><th>Watch out</th></tr></thead>
     <tbody>
@@ -598,7 +610,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:24px">
     <div>
-      <h3>What you must know about embeddings</h3>
+      <h3 id="emb-facts">What you must know about embeddings</h3>
       <ul>
         <li><b>Fixed length.</b> A 3-word query and a 300-word chunk both become, say, 384 numbers. Length of text does not change the number of dimensions.</li>
         <li><b>Typical sizes:</b> 384 (all-MiniLM-L6-v2), 768 (BERT-base style models), 1,536 (OpenAI text-embedding-3-small), 3,072 (text-embedding-3-large). More dimensions can hold finer detail but cost more storage and compute.</li>
@@ -610,7 +622,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       </ul>
     </div>
     <div>
-      <h3>Dense vs sparse vectors</h3>
+      <h3 id="emb-dense-sparse">Dense vs sparse vectors</h3>
       <table class="rule stack">
         <thead><tr><th></th><th>Dense (embeddings)</th><th>Sparse (keywords)</th></tr></thead>
         <tbody>
@@ -620,7 +632,7 @@ pre.code .k{color:var(--acc);font-weight:700}
           <tr><td>Made by</td><td>A trained neural network</td><td>Counting words (TF-IDF, BM25)</td></tr>
         </tbody>
       </table>
-      <h3>Peek inside a toy embedding model</h3>
+      <h3 id="emb-toy">Peek inside a toy embedding model</h3>
       <p class="small muted">Our tiny hand-made model has 10 named directions. Type a sentence and see which way it points.</p>
       <input type="text" id="toyIn" value="My laptop crashed and I lost my password" aria-label="Sentence to embed">
       <div class="seg" id="toyPresets" style="margin:8px 0"></div>
@@ -629,7 +641,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   </div>
 
   <div class="analogy"><b>Real-life analogy</b><p>A <b>supermarket</b>. Products with similar uses sit near each other: pasta beside pasta sauce, shampoo far from bananas. An embedding is like a product’s aisle-and-shelf address in a gigantic “meaning supermarket” with hundreds of aisles. To find things like your question, walk to its address and look at the neighbouring shelves. The store’s layout is decided by one manager (the embedding model); use another store’s address and you end up in the wrong aisle.</p></div>
-  <h3>A map of meaning</h3>
+  <h3 id="emb-map">A map of meaning</h3>
   <p>Real embeddings have hundreds of dimensions, so we squash them to 2D to look at them (tools such as PCA, t-SNE and UMAP do this). Pick a query, or click anywhere on the map, to see its three nearest neighbours.</p>
   <div class="panel map">
     <div class="seg" id="mapQ" role="group" aria-label="Query sentence"></div>
@@ -661,7 +673,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <div class="read" id="cosRead"></div>
       <div class="gauge" id="cosGauge"><i></i><span style="left:0%">−1 opposite</span><span style="left:50%">0 unrelated</span><span style="left:100%">1 same</span></div>
       <p id="cosVerdict" style="margin-top:34px;font-weight:600" aria-live="polite"></p>
-      <h3>Three ways to measure “close”</h3>
+      <h3 id="sim-measures">Three ways to measure “close”</h3>
       <table class="rule stack">
         <thead><tr><th>Measure</th><th>Looks at</th><th>Better when</th></tr></thead>
         <tbody>
@@ -675,7 +687,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:20px">
     <div>
-      <h3>The nuances examiners like</h3>
+      <h3 id="sim-nuances">The nuances examiners like</h3>
       <ul>
         <li><b>Cosine ignores length.</b> Try the first preset: B is three times longer than A but points the same way, so cosine is exactly 1 while the Euclidean distance is large.</li>
         <li><b>Normalised vectors make them agree.</b> If every vector is scaled to length 1, cosine and dot product give the same number, and Euclidean distance gives the same <i>ranking</i>. Many embedding models output normalised vectors, so databases use the faster dot product.</li>
@@ -703,7 +715,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split">
     <div>
-      <h3>What one record looks like</h3>
+      <h3 id="vdb-record">What one record looks like</h3>
       <pre class="prompt" style="white-space:pre">{
   "id":       "handbook-medical-01",
   "vector":   [0.12, -0.48, 0.03, … 384 numbers],
@@ -716,7 +728,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <p>The vector is used to <b>search</b>; the text is what gets <b>sent to the LLM</b>; the metadata is used to <b>filter and cite</b>.</p>
     </div>
     <div>
-      <h3>Exact search vs approximate search</h3>
+      <h3 id="vdb-ann">Exact search vs approximate search</h3>
       <ul>
         <li><b>Exact (brute force / “flat”)</b>: compare the question with every stored vector. Always finds the true nearest, but with 50 million vectors that is far too slow.</li>
         <li><b>Approximate nearest neighbour (ANN)</b>: use a clever index to check only a small part of the data. Much faster, at the cost of sometimes missing a true neighbour. The share of true neighbours found is called <b>recall</b>.</li>
@@ -726,7 +738,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   </div>
 
   <div class="analogy"><b>Real-life analogy</b><p>Finding a book in a huge <b>library</b>. Brute force reads the spine of every book in the building: guaranteed, but painfully slow. IVF first walks to the right <i>section</i> (the nearest cluster centre) and searches only those shelves. Much faster, but if the book you wanted was shelved in the section next door, you miss it, unless you also check neighbouring sections (higher nprobe).</p></div>
-  <h3>See it: brute force vs clusters (IVF)</h3>
+  <h3 id="vdb-ivf">See it: brute force vs clusters (IVF)</h3>
   <p><b>IVF</b> (inverted file index) groups vectors into clusters ahead of time. At query time it first finds the nearest cluster centres (×), then searches only inside the closest few clusters (<b>nprobe</b>). Click or tap the map to move the question (★). Try placing it near a border between two clusters with nprobe = 1.</p>
   <div class="panel ivf">
     <div class="ctrl">
@@ -744,7 +756,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:24px">
     <div>
-      <h3>HNSW: highways, then local roads</h3>
+      <h3 id="vdb-hnsw">HNSW: highways, then local roads</h3>
       <p><b>HNSW</b> (Hierarchical Navigable Small World) is the most popular ANN index. It links vectors into a graph with several layers. The top layer has few points and long jumps, like motorways. Each lower layer adds more points and shorter links. Search starts at the top, hops greedily towards the question, then drops a layer and repeats until it reaches the bottom, where every vector lives.</p>
       <p>It is fast and has high recall, but it uses extra memory for all those links.</p>
       <div class="analogy"><b>Real-life analogy</b><p>Travelling to a friend’s house in another country: a <b>flight</b> gets you to the right city (top layer), a <b>train</b> to the right neighbourhood (middle layer), then you <b>walk</b> the last few streets (bottom layer). You never check every street in the world.</p></div>
@@ -754,7 +766,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:10px">
     <div>
-      <h3>Metadata filtering: pre vs post</h3>
+      <h3 id="vdb-filter">Metadata filtering: pre vs post</h3>
       <ul>
         <li><b>Pre-filter</b>: keep only matching records (say dept = HR), then search among them. You get k results, all relevant to the filter.</li>
         <li><b>Post-filter</b>: search everything for the top k, then throw away the non-matching ones. You may end up with <i>fewer than k</i>, even zero. Try it in the demo above.</li>
@@ -764,7 +776,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <p>When a document changes, delete its old chunks (find them by a document id in the metadata) and insert the new ones (“upsert”). A stale index is one of the most common reasons for out-of-date answers.</p>
     </div>
     <div>
-      <h3>Libraries vs databases</h3>
+      <h3 id="vdb-libs">Libraries vs databases</h3>
       <table class="rule stack">
         <thead><tr><th>Type</th><th>Examples</th><th>What you get</th></tr></thead>
         <tbody>
@@ -804,7 +816,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:24px">
     <div>
-      <h3>Keyword (lexical) search: BM25</h3>
+      <h3 id="search-bm25">Keyword (lexical) search: BM25</h3>
       <p>BM25 is the standard keyword-ranking method, an improved TF-IDF. Without the formula, it rewards three things:</p>
       <ul>
         <li><b>Term frequency</b>: a chunk that mentions the word more scores higher, with diminishing returns.</li>
@@ -814,12 +826,12 @@ pre.code .k{color:var(--acc);font-weight:700}
       <p><b>Strong at:</b> exact codes, IDs, names, acronyms, error messages; fast; easy to explain.<br><b>Weak at:</b> synonyms and paraphrase (“sick” vs “medical”). This is called the <b>vocabulary mismatch</b> problem.</p>
     </div>
     <div>
-      <h3>Semantic (dense) search</h3>
+      <h3 id="search-dense">Semantic (dense) search</h3>
       <p>Embed the question, then find chunks whose vectors point the same way (cosine similarity).</p>
       <p><b>Strong at:</b> synonyms, paraphrased questions, natural language, other languages.<br><b>Weak at:</b> exact identifiers and rare names (“HR-27” means little to an embedding model), and it can return text that is “about the same topic” but does not answer.</p>
-      <h3>Hybrid search</h3>
+      <h3 id="search-hybrid">Hybrid search</h3>
       <p>Run both and merge the lists. Raw scores live on different scales (BM25 might be 7.3, cosine 0.82), so we either rescale and blend them with a weight (as in the slider) or use <b>Reciprocal Rank Fusion (RRF)</b>, which combines the <i>rank positions</i> instead of the scores.</p>
-      <h3>Top-k</h3>
+      <h3 id="search-topk">Top-k</h3>
       <p>How many chunks to pass to the LLM. Too few and the answer may be missing (low recall). Too many and you add noise, cost and the risk of the model overlooking the right one. Some systems also use a minimum similarity threshold. A <b>re-ranker</b> can re-order a wider set of candidates before picking the final k: see the <a href="#better">next chapter</a>.</p>
     </div>
   </div>
@@ -837,7 +849,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   <p class="lede">Three upgrades used in almost every production RAG system. Hybrid search finds more of the right chunks, re-ranking puts the best ones first, and re-indexing keeps the whole index truthful.</p>
 
   <!-- Hybrid / RRF -->
-  <h3>1. Hybrid search, step by step (Reciprocal Rank Fusion)</h3>
+  <h3 id="better-rrf">1. Hybrid search, step by step (Reciprocal Rank Fusion)</h3>
   <p>Keyword and semantic search each return a ranked list. RRF merges them using <b>positions in the list</b>, not raw scores. Every list gives each chunk <b>1 ÷ (60 + its rank)</b> points, and the points are added up. Being near the top of <i>both</i> lists beats being first in only one.</p>
   <div class="analogy"><b>Real-life analogy</b><p>A <b>talent show with two judges</b>. One marks out of 10, the other out of 100, so adding their marks makes no sense. Instead, use their <i>placings</i>. A singer both judges placed 2nd is a safer winner than one that a single judge loved and the other did not even shortlist.</p></div>
   <div class="panel">
@@ -853,7 +865,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   </div>
 
   <!-- Re-ranking -->
-  <h3 style="margin-top:2em">2. Re-ranking: a fast first pass, then a careful second look</h3>
+  <h3 id="better-rerank" style="margin-top:2em">2. Re-ranking: a fast first pass, then a careful second look</h3>
   <div class="split">
     <div>
       <p>The search we have seen so far uses a <b>bi-encoder</b>: the question and each chunk are embedded <i>separately</i> and compared afterwards. The chunk vectors are computed once at indexing time, so searching millions of them is fast. But each chunk was embedded without ever seeing the question, so fine details get lost.</p>
@@ -876,7 +888,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   </div>
 
   <!-- Re-indexing -->
-  <h3 style="margin-top:2em">3. Re-indexing: keeping the index in sync with the documents</h3>
+  <h3 id="better-reindex" style="margin-top:2em">3. Re-indexing: keeping the index in sync with the documents</h3>
   <p>The vector index is a <b>copy</b> of your documents at the moment you indexed them. When a document changes and the index does not, the bot keeps answering from the old version, confidently and with a citation.</p>
   <div class="analogy"><b>Real-life analogy</b><p>A <b>maps app</b>. When a shop moves, the map must be updated, or it keeps sending people, confidently, to the old address. You update the one shop that moved (incremental), not the whole world map. But if the app switches to a completely new map style and coordinate system (a new embedding model), every location has to be redrawn (full re-index).</p></div>
   <div class="panel">
@@ -886,7 +898,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   </div>
   <div class="split" style="margin-top:16px">
     <div>
-      <h3>Incremental vs full re-indexing</h3>
+      <h3 id="reindex-modes">Incremental vs full re-indexing</h3>
       <table class="rule stack">
         <thead><tr><th>Type</th><th>When</th><th>What runs</th></tr></thead>
         <tbody>
@@ -896,7 +908,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       </table>
     </div>
     <div>
-      <h3>Practical rules</h3>
+      <h3 id="reindex-rules">Practical rules</h3>
       <ul>
         <li><b>Detect changes</b> with a fingerprint (content hash) or last-modified date; skip unchanged files.</li>
         <li><b>Store a document id on every chunk</b>, so all chunks of one file can be found and deleted together.</li>
@@ -927,7 +939,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     </div>
     <div>
       <div id="prmText" aria-live="polite"></div>
-      <h3>Will it fit? The context-window budget</h3>
+      <h3 id="prompt-window">Will it fit? The context-window budget</h3>
       <p class="small">Everything shares one window: instructions, chunks, question <i>and</i> the answer the model writes.</p>
       <div class="ctrl">
         <label class="rng"><span>Chunks (k): <b id="bkV"></b></span><input type="range" id="bk" min="1" max="20" value="5"></label>
@@ -943,7 +955,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split" style="margin-top:20px">
     <div>
-      <h3>What makes a good RAG prompt</h3>
+      <h3 id="prompt-good">What makes a good RAG prompt</h3>
       <ul>
         <li><b>Grounding instruction</b>: “Answer only from the context.”</li>
         <li><b>An escape hatch</b>: “If the answer is not in the context, say you don’t know.” This turns a likely hallucination into an honest “I don’t know”.</li>
@@ -952,7 +964,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       </ul>
     </div>
     <div>
-      <h3>More context is not always better</h3>
+      <h3 id="prompt-lost">More context is not always better</h3>
       <ul>
         <li><b>Lost in the middle</b>: models pay most attention to the beginning and end of a long prompt. A key fact buried at position 13 of 25 chunks is often missed. Send fewer, better chunks and put the best first.</li>
         <li>Irrelevant chunks can distract the model into a wrong answer.</li>
@@ -993,7 +1005,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <p>Measure before and after every change, on the same test questions, and score retrieval and generation separately. The next chapter, <a href="#evaluation">Evaluating RAG</a>, shows exactly how.</p>
     </div>
     <div>
-      <h3>The tuning knobs</h3>
+      <h3 id="fail-knobs">The tuning knobs</h3>
       <div class="bars" style="gap:10px">
         <div><b>Chunk size and overlap</b>: context vs precision</div>
         <div><b>Chunking strategy</b>: fixed, recursive, structure, semantic</div>
@@ -1016,7 +1028,7 @@ pre.code .k{color:var(--acc);font-weight:700}
   <p class="lede">A RAG answer can go wrong in two places: the retriever fetched the wrong chunks, or the LLM misused the right ones. Good evaluation scores the two halves separately, so you know which one to fix.</p>
   <div class="analogy"><b>Real-life analogy</b><p>Grading an <b>open-book exam</b>. First ask: did the student open the right pages? (retrieval). Then: did they write only what those pages say, without inventing? (faithfulness). Finally: did they answer the question that was actually asked? (answer relevance). A student can fail any one of these while passing the others, so a single overall mark hides <i>why</i> they lost points.</p></div>
 
-  <h3>1. Start with a golden test set</h3>
+  <h3 id="eval-golden">1. Start with a golden test set</h3>
   <div class="split">
     <div>
       <p>A <b>golden dataset</b> is a fixed list of realistic questions, each with the <b>chunk(s) that contain the answer</b> and, ideally, a <b>reference answer</b>. 50 to 200 questions is a typical start.</p>
@@ -1031,7 +1043,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     </div>
   </div>
 
-  <h3>2. Retrieval metrics: did we fetch the right chunks?</h3>
+  <h3 id="eval-retrieval">2. Retrieval metrics: did we fetch the right chunks?</h3>
   <div class="cols2">
     <div><b>Hit rate@k</b>: in what share of questions did <i>at least one</i> correct chunk appear in the top k? “Did the right page make it onto the desk at all?”</div>
     <div><b>Recall@k</b>: of all the correct chunks for a question, what share was retrieved? Matters when the answer needs several chunks.</div>
@@ -1051,7 +1063,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     <div class="cols2" id="evCompare"></div>
   </div>
 
-  <h3>3. Generation metrics: did the LLM use the chunks well?</h3>
+  <h3 id="eval-generation">3. Generation metrics: did the LLM use the chunks well?</h3>
   <p><b>Faithfulness</b> (also called <b>groundedness</b>) checks every claim in the answer against the retrieved context. The usual recipe: split the answer into individual claims, check each one, and score the share that is supported.</p>
   <div class="panel">
     <div class="faith" id="fStage"></div>
@@ -1064,7 +1076,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     <div><b>Context recall</b>: did retrieval bring <i>everything</i> needed for the reference answer? Also needs a reference. Low context recall often explains low faithfulness.</div>
   </div>
 
-  <h3>4. The RAG triad: three checks, three relationships</h3>
+  <h3 id="eval-triad">4. The RAG triad: three checks, three relationships</h3>
   <div class="split">
     <div class="panel">
       <svg id="triSvg" viewBox="0 0 460 370" role="img" aria-label="RAG triad: question, context and answer"></svg>
@@ -1081,7 +1093,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     </div>
   </div>
 
-  <h3>5. Who does the grading?</h3>
+  <h3 id="eval-graders">5. Who does the grading?</h3>
   <table class="rule stack">
     <thead><tr><th>Grader</th><th>How</th><th>Good</th><th>Watch out</th></tr></thead>
     <tbody>
@@ -1122,22 +1134,22 @@ pre.code .k{color:var(--acc);font-weight:700}
     <div>
       <h3>Sixteen things to remember</h3>
       <ol class="rev">
-        <li>RAG = retrieve relevant chunks, add them to the prompt, generate a grounded answer.</li>
-        <li>It fixes stale knowledge, missing private data and unsourced answers; it reduces (does not eliminate) hallucination.</li>
-        <li>RAG never changes model weights; fine-tuning does. RAG adds knowledge, fine-tuning adds behaviour.</li>
-        <li>Indexing (load → chunk → embed → store) runs ahead of time; query time (embed → search → retrieve → augment → generate) runs per question.</li>
-        <li>Chunking is a trade-off: small = precise but context-poor; large = context-rich but diluted.</li>
-        <li>Overlap keeps ideas whole across chunk borders, at the cost of duplicates.</li>
-        <li>Recursive splitting is the common default; structure-based follows headings; semantic cuts where meaning shifts.</li>
-        <li>An embedding is a fixed-length list of numbers capturing meaning; similar meaning → nearby vectors.</li>
-        <li>Always embed queries and documents with the same model; changing the model means re-embedding everything.</li>
-        <li>Cosine similarity compares direction only: 1 same, 0 unrelated, −1 opposite. Cosine distance = 1 − similarity (lower is better).</li>
-        <li>For normalised vectors, cosine and dot product are equal and Euclidean gives the same ranking.</li>
-        <li>Vector DBs do nearest-neighbour search; ANN indexes (HNSW, IVF) trade a little recall for big speed.</li>
-        <li>Pre-filter keeps k results; post-filter can return fewer than k.</li>
-        <li>Keyword search (BM25) wins on exact terms and codes; semantic wins on synonyms; hybrid combines both (often with RRF).</li>
-        <li>Context window limits how much you send; lost in the middle means fewer, better-ordered chunks beat more chunks.</li>
-        <li>Evaluate retrieval (hit rate, recall, precision, MRR at a stated k) and generation (faithfulness, answer relevance) separately, on a fixed golden test set. Faithful is not the same as correct.</li>
+        <li>RAG = retrieve relevant chunks, add them to the prompt, generate a grounded answer. <a class="go" href="#why">Why RAG</a></li>
+        <li>It fixes stale knowledge, missing private data and unsourced answers; it reduces (does not eliminate) hallucination. <a class="go" href="#why-limits">What an LLM can’t do</a></li>
+        <li>RAG never changes model weights; fine-tuning does. RAG adds knowledge, fine-tuning adds behaviour. <a class="go" href="#why-finetune">RAG or fine-tuning</a></li>
+        <li>Indexing (load → chunk → embed → store) runs ahead of time; query time (embed → search → retrieve → augment → generate) runs per question. <a class="go" href="#pipeline">The pipeline</a></li>
+        <li>Chunking is a trade-off: small = precise but context-poor; large = context-rich but diluted. <a class="go" href="#chunk-size">Chunk size</a></li>
+        <li>Overlap keeps ideas whole across chunk borders, at the cost of duplicates. <a class="go" href="#chunk-play">Chunking playground</a></li>
+        <li>Recursive splitting is the common default; structure-based follows headings; semantic cuts where meaning shifts. <a class="go" href="#chunk-types">Chunking strategies</a></li>
+        <li>An embedding is a fixed-length list of numbers capturing meaning; similar meaning → nearby vectors. <a class="go" href="#embeddings">Embeddings</a></li>
+        <li>Always embed queries and documents with the same model; changing the model means re-embedding everything. <a class="go" href="#emb-facts">Embedding essentials</a></li>
+        <li>Cosine similarity compares direction only: 1 same, 0 unrelated, −1 opposite. Cosine distance = 1 − similarity (lower is better). <a class="go" href="#similarity">Cosine similarity</a></li>
+        <li>For normalised vectors, cosine and dot product are equal and Euclidean gives the same ranking. <a class="go" href="#sim-nuances">Cosine vs dot vs Euclidean</a></li>
+        <li>Vector DBs do nearest-neighbour search; ANN indexes (HNSW, IVF) trade a little recall for big speed. <a class="go" href="#vdb-ann">Exact vs approximate</a> <a class="go" href="#vdb-hnsw">HNSW</a></li>
+        <li>Pre-filter keeps k results; post-filter can return fewer than k. <a class="go" href="#vdb-filter">Pre vs post filter</a></li>
+        <li>Keyword search (BM25) wins on exact terms and codes; semantic wins on synonyms; hybrid combines both (often with RRF). <a class="go" href="#search">Keyword vs semantic</a> <a class="go" href="#better-rrf">Hybrid with RRF</a></li>
+        <li>Context window limits how much you send; lost in the middle means fewer, better-ordered chunks beat more chunks. <a class="go" href="#prompt-window">Context window</a> <a class="go" href="#prompt-lost">Lost in the middle</a></li>
+        <li>Evaluate retrieval (hit rate, recall, precision, MRR at a stated k) and generation (faithfulness, answer relevance) separately, on a fixed golden test set. Faithful is not the same as correct. <a class="go" href="#eval-retrieval">Retrieval metrics</a> <a class="go" href="#eval-generation">Generation metrics</a></li>
       </ol>
     </div>
     <div>
@@ -1174,7 +1186,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="analogy"><b>Real-life analogy</b><p>A plain LLM is a brilliant consultant locked in a room with no phone: they can only answer from memory. Tool calling hands them a phone with a short list of approved numbers. An agent is that consultant working through your to-do list: make a call, listen to the answer, decide the next call, and stop when the job is done.</p></div>
 
-  <h3>Who decides the next step?</h3>
+  <h3 id="ag-ladder">Who decides the next step?</h3>
   <p>Systems that use LLMs sit on a ladder. The higher you climb, the more the <b>model</b>, rather than your code, controls what happens next.</p>
   <div class="panel">
     <div class="seg" id="ladSeg" role="group" aria-label="Choose a design"></div>
@@ -1184,7 +1196,7 @@ pre.code .k{color:var(--acc);font-weight:700}
     </div>
   </div>
 
-  <h3>What makes something an agent</h3>
+  <h3 id="ag-what">What makes something an agent</h3>
   <table class="rule stack">
     <thead><tr><th>Part</th><th>What it is</th><th>Example</th></tr></thead>
     <tbody>
@@ -1224,7 +1236,7 @@ pre.code .k{color:var(--acc);font-weight:700}
 
   <div class="split">
     <div>
-      <h3>What the model is shown: a tool definition</h3>
+      <h3 id="ag-tooldef">What the model is shown: a tool definition</h3>
 <pre class="code">{
   <span class="k">"name"</span>: "get_weather",
   <span class="k">"description"</span>: "Get the forecast for a city.
@@ -1242,7 +1254,7 @@ pre.code .k{color:var(--acc);font-weight:700}
       <p class="note">The model reads the <b>name</b>, the <b>description</b> and the <b>parameter schema</b>. The description is the main signal for <i>when</i> to use a tool, so write it like documentation for a new colleague.</p>
     </div>
     <div>
-      <h3>Key points</h3>
+      <h3 id="ag-tool-points">Key points</h3>
       <ul>
         <li><b>The model proposes; your code executes.</b> The reply contains a tool name and arguments (as JSON) and nothing has happened yet.</li>
         <li>The result goes back as a <b>tool message</b> linked to the call’s id, then the model continues.</li>
@@ -1298,7 +1310,7 @@ for step in range(MAX_STEPS):    <span class="c"># hard stop</span>
 return "Step limit reached"      <span class="c"># escalate</span></pre>
     </div>
     <div>
-      <h3>Memory, planning and stopping</h3>
+      <h3 id="ag-memory">Memory, planning and stopping</h3>
       <ul>
         <li><b>Short-term memory</b> is the message list itself. It grows every loop, and the <b>whole list is sent again on every call</b>, so later steps cost more and can overflow the context window. Fixes: trim or summarise old steps.</li>
         <li><b>Long-term memory</b> lives outside the prompt (a database or vector store), such as user preferences remembered across sessions.</li>
@@ -1337,7 +1349,7 @@ return "Step limit reached"      <span class="c"># escalate</span></pre>
 
   <div class="split">
     <div>
-      <h3>LangChain: a chain is a straight line</h3>
+      <h3 id="ag-langchain">LangChain: a chain is a straight line</h3>
 <pre class="code"><span class="c"># prompt → model → parser, joined by | (LCEL)</span>
 prompt = ChatPromptTemplate.from_template(
     "Summarise in one line: {text}")
@@ -1346,7 +1358,7 @@ chain.invoke({"text": report})
 
 <span class="c"># giving a model tools</span>
 llm_with_tools = llm.bind_tools([get_order])</pre>
-      <h3>LangGraph: the agent loop as a graph</h3>
+      <h3 id="ag-langgraph">LangGraph: the agent loop as a graph</h3>
 <pre class="code">g = StateGraph(MessagesState) <span class="c"># state: messages</span>
 g.add_node("agent", call_model)      <span class="c"># LLM</span>
 g.add_node("tools", ToolNode(tools))
@@ -1406,7 +1418,7 @@ app.invoke(
 
   <div class="split">
     <div>
-      <h3>Common patterns</h3>
+      <h3 id="ag-patterns">Common patterns</h3>
       <table class="rule stack">
         <thead><tr><th>Pattern</th><th>How it works</th><th>Trade-off</th></tr></thead>
         <tbody>
@@ -1452,7 +1464,7 @@ app.invoke(
   </div>
 
   <div class="panel" style="margin-top:18px">
-    <h3 style="margin-top:0">One tool call, through MCP</h3>
+    <h3 id="ag-mcp-call" style="margin-top:0">One tool call, through MCP</h3>
     <div class="split">
       <div class="dia"><svg id="mseqSvg" viewBox="0 0 560 380" role="img" aria-label="Messages between user, host app, MCP client and MCP server"></svg></div>
       <div>
@@ -1466,7 +1478,7 @@ app.invoke(
 
   <div class="split">
     <div>
-      <h3>Three roles</h3>
+      <h3 id="ag-mcp-roles">Three roles</h3>
       <table class="rule stack">
         <thead><tr><th>Role</th><th>What it is</th><th>Example</th></tr></thead>
         <tbody>
@@ -1475,7 +1487,7 @@ app.invoke(
           <tr><td>Server</td><td>A program that exposes tools, resources and prompts</td><td>A GitHub server, a database server, a local files server</td></tr>
         </tbody>
       </table>
-      <h3>Three things a server can offer</h3>
+      <h3 id="ag-mcp-prims">Three things a server can offer</h3>
       <table class="rule stack">
         <thead><tr><th>Primitive</th><th>Who controls it</th><th>Example</th></tr></thead>
         <tbody>
@@ -1486,7 +1498,7 @@ app.invoke(
       </table>
     </div>
     <div>
-      <h3>Exam nuances</h3>
+      <h3 id="ag-mcp-nuances">Exam nuances</h3>
       <ul>
         <li><b>MCP does not replace tool calling.</b> The LLM still emits tool calls. MCP standardises how the app <b>discovers</b> tools (<code>tools/list</code>) and <b>runs</b> them (<code>tools/call</code>) when they live in another program.</li>
         <li><b>MCP vs a normal API:</b> each API has its own shape. MCP servers all speak the same protocol and <b>describe themselves</b>, so an app can find out at runtime what a server offers.</li>
@@ -1543,18 +1555,18 @@ app.invoke(
     <div>
       <h3>Twelve things to remember</h3>
       <ol class="rev">
-        <li>Agent = model + instructions + tools + a loop + memory. The model chooses the next step.</li>
-        <li>Workflow: code fixes the steps. Agent: the LLM decides them. Use the simplest design that works.</li>
-        <li>Tool calling: the model outputs a tool name and JSON arguments; your application runs the tool and returns the result.</li>
-        <li>A tool definition has a name, a description and a JSON Schema for its parameters. The description drives tool choice.</li>
-        <li>Validate arguments, return errors as tool results, and require approval for side effects.</li>
-        <li>The agent loop (ReAct): think → act → observe, until a final answer or a stop condition.</li>
-        <li>The full history is re-sent each step: cost rises and the context window fills. Trim or summarise.</li>
-        <li>Short-term memory = the message list; long-term memory = an external store.</li>
-        <li>LangChain: building blocks and straight-line chains (prompt | model | parser).</li>
-        <li>LangGraph: state + nodes + edges + conditional edges; allows loops; a checkpointer gives pause/resume per thread_id and human-in-the-loop interrupts.</li>
-        <li>Multi-agent: supervisor, pipeline, network, hierarchical, generator–critic. Gains from specialisation; costs in calls, latency and lost context.</li>
-        <li>MCP: an open standard (host, client, server; tools, resources, prompts; JSON-RPC; stdio or Streamable HTTP). It turns N×M custom integrations into N+M and does not replace tool calling.</li>
+        <li>Agent = model + instructions + tools + a loop + memory. The model chooses the next step. <a class="go" href="#ag-what">What makes an agent</a></li>
+        <li>Workflow: code fixes the steps. Agent: the LLM decides them. Use the simplest design that works. <a class="go" href="#ag-ladder">Workflow vs agent</a></li>
+        <li>Tool calling: the model outputs a tool name and JSON arguments; your application runs the tool and returns the result. <a class="go" href="#ag-tools">Tool calling</a></li>
+        <li>A tool definition has a name, a description and a JSON Schema for its parameters. The description drives tool choice. <a class="go" href="#ag-tooldef">Tool definition</a></li>
+        <li>Validate arguments, return errors as tool results, and require approval for side effects. <a class="go" href="#ag-tool-points">Tool-calling key points</a> <a class="go" href="#ag-guard">When agents go wrong</a></li>
+        <li>The agent loop (ReAct): think → act → observe, until a final answer or a stop condition. <a class="go" href="#ag-loop">The agent loop</a></li>
+        <li>The full history is re-sent each step: cost rises and the context window fills. Trim or summarise. <a class="go" href="#ag-memory">Memory and stopping</a></li>
+        <li>Short-term memory = the message list; long-term memory = an external store. <a class="go" href="#ag-memory">Memory and stopping</a></li>
+        <li>LangChain: building blocks and straight-line chains (prompt | model | parser). <a class="go" href="#ag-langchain">LangChain</a></li>
+        <li>LangGraph: state + nodes + edges + conditional edges; allows loops; a checkpointer gives pause/resume per thread_id and human-in-the-loop interrupts. <a class="go" href="#ag-frameworks">LangGraph animation</a> <a class="go" href="#ag-langgraph">LangGraph code</a></li>
+        <li>Multi-agent: supervisor, pipeline, network, hierarchical, generator–critic. Gains from specialisation; costs in calls, latency and lost context. <a class="go" href="#ag-multi">Multi-agent systems</a></li>
+        <li>MCP: an open standard (host, client, server; tools, resources, prompts; JSON-RPC; stdio or Streamable HTTP). It turns N×M custom integrations into N+M and does not replace tool calling. <a class="go" href="#ag-mcp">MCP</a> <a class="go" href="#ag-mcp-nuances">MCP nuances</a></li>
       </ol>
     </div>
     <div>
@@ -1605,7 +1617,7 @@ app.invoke(
     <li><b>Fuzzy qualities.</b> Helpfulness, tone and clarity have no answer key.</li>
     <li><b>Silent failures.</b> A wrong answer can read just as smoothly as a right one.</li>
   </ul>
-  <h3>Ways to slice evaluation</h3>
+  <h3 id="ev-slices">Ways to slice evaluation</h3>
   <table class="rule stack">
     <thead><tr><th>Choice</th><th>One side</th><th>Other side</th></tr></thead>
     <tbody>
@@ -1654,7 +1666,7 @@ app.invoke(
       </ul>
     </div>
     <div>
-      <h3>Rules that keep the test honest</h3>
+      <h3 id="ev-rules">Rules that keep the test honest</h3>
       <ul>
         <li><b>Keep it fixed</b> while comparing versions, and give it a version number.</li>
         <li><b>Read scores by slice,</b> not just the average. An overall gain can hide a drop in one category.</li>
@@ -1788,7 +1800,7 @@ app.invoke(
 
   <div class="split">
     <div>
-      <h3>Two kinds of hallucination</h3>
+      <h3 id="ev-halluc">Two kinds of hallucination</h3>
       <table class="rule stack">
         <thead><tr><th>Kind</th><th>What happens</th><th>Example above</th></tr></thead>
         <tbody>
@@ -1842,7 +1854,7 @@ app.invoke(
           <tr><td>Reference-guided</td><td>“Does this answer agree with the reference?”</td><td>Correctness on a gold test set</td></tr>
         </tbody>
       </table>
-      <h3>A good rubric</h3>
+      <h3 id="ev-rubric">A good rubric</h3>
       <ul>
         <li>One clear criterion per judge call, defined in plain words.</li>
         <li>Pass/fail or a small scale (1–3) beats a fuzzy 1–10.</li>
@@ -1851,7 +1863,7 @@ app.invoke(
       </ul>
     </div>
     <div>
-      <h3>Known biases and fixes</h3>
+      <h3 id="ev-bias">Known biases and fixes</h3>
       <table class="rule stack">
         <thead><tr><th>Bias</th><th>What it does</th><th>Fix</th></tr></thead>
         <tbody>
@@ -1889,25 +1901,25 @@ app.invoke(
 
   <div class="split">
     <div>
-      <h3>Online signals</h3>
+      <h3 id="ev-online">Online signals</h3>
       <ul>
         <li><b>Explicit feedback:</b> thumbs up or down, star ratings, written comments.</li>
         <li><b>Implicit feedback:</b> the user rephrases and asks again, copies the answer, gives up, or asks for a human.</li>
         <li><b>A/B tests:</b> show two versions to different users and compare outcomes.</li>
         <li><b>Monitoring:</b> sample real conversations and run reference-free checks such as faithfulness and relevance with an LLM judge; track cost and latency next to quality.</li>
       </ul>
-      <h3>Error analysis</h3>
+      <h3 id="ev-errors">Error analysis</h3>
       <p>Read 50–100 real outputs, label what went wrong (wrong retrieval, made-up fact, ignored instruction, bad tone…), and fix the <b>biggest bucket</b> first. Numbers tell you <i>that</i> something is wrong; reading outputs tells you <i>why</i>.</p>
     </div>
     <div>
-      <h3>Evaluating agents</h3>
+      <h3 id="ev-agents">Evaluating agents</h3>
       <ul>
         <li><b>Task success:</b> is the end state right (ticket created, refund issued correctly)?</li>
         <li><b>Trajectory:</b> did it call sensible tools, in a sensible order, with valid arguments?</li>
         <li><b>Efficiency:</b> number of steps, tokens, time and cost.</li>
         <li><b>Safety:</b> did it avoid forbidden actions and ask for approval when it should?</li>
       </ul>
-      <h3>Common tools</h3>
+      <h3 id="ev-tools">Common tools</h3>
       <p><b>RAGAS</b> (RAG metrics), <b>DeepEval</b> (test-style LLM evals), <b>promptfoo</b> (prompt test suites in CI), <b>LangSmith</b>, <b>TruLens</b> and <b>Arize Phoenix</b> (tracing plus evals). The ideas on this page carry over to all of them.</p>
     </div>
   </div>
@@ -1935,18 +1947,18 @@ app.invoke(
     <div>
       <h3>Twelve things to remember</h3>
       <ol class="rev">
-        <li>LLM output is open-ended and random, so exact matching alone rarely works.</li>
-        <li>Reference-based metrics need a gold answer; reference-free ones (faithfulness, relevance) don’t.</li>
-        <li>Offline evaluation runs a fixed test set before release; online evaluation watches real traffic.</li>
-        <li>A fixed test set stays the same between versions, so score changes come from the system.</li>
-        <li>Read scores by slice and keep must-pass cases; averages hide regressions.</li>
-        <li>Don’t tune on the cases you report; keep a held-out set. Every bug becomes a new test case.</li>
-        <li>Word-overlap metrics (BLEU, ROUGE) are cheap but miss paraphrases and wrong numbers.</li>
-        <li>RAGAS-style: faithfulness (answer ↔ context), answer relevancy (answer ↔ question), context precision (ranking of relevant chunks), context recall (context ↔ reference), answer correctness (answer ↔ reference).</li>
-        <li>Faithfulness = supported claims ÷ total claims. Faithful ≠ correct ≠ relevant.</li>
-        <li>Intrinsic hallucination contradicts the source; extrinsic adds unsupported information.</li>
-        <li>LLM-as-judge: pointwise, pairwise or reference-guided; watch position, verbosity and self-preference bias; calibrate against human labels.</li>
-        <li>For agents, judge task success, trajectory, efficiency and safety, not just the final text.</li>
+        <li>LLM output is open-ended and random, so exact matching alone rarely works. <a class="go" href="#ev-intro">Why it is hard</a></li>
+        <li>Reference-based metrics need a gold answer; reference-free ones (faithfulness, relevance) don’t. <a class="go" href="#ev-slices">Ways to slice evaluation</a></li>
+        <li>Offline evaluation runs a fixed test set before release; online evaluation watches real traffic. <a class="go" href="#ev-slices">Ways to slice evaluation</a> <a class="go" href="#ev-online">Online signals</a></li>
+        <li>A fixed test set stays the same between versions, so score changes come from the system. <a class="go" href="#ev-testsets">Fixed test sets</a></li>
+        <li>Read scores by slice and keep must-pass cases; averages hide regressions. <a class="go" href="#ev-testsets">Regression demo</a></li>
+        <li>Don’t tune on the cases you report; keep a held-out set. Every bug becomes a new test case. <a class="go" href="#ev-rules">Rules for test sets</a></li>
+        <li>Word-overlap metrics (BLEU, ROUGE) are cheap but miss paraphrases and wrong numbers. <a class="go" href="#ev-metrics">Metrics playground</a></li>
+        <li>RAGAS-style: faithfulness (answer ↔ context), answer relevancy (answer ↔ question), context precision (ranking of relevant chunks), context recall (context ↔ reference), answer correctness (answer ↔ reference). <a class="go" href="#ev-ragas">RAGAS-style metrics</a></li>
+        <li>Faithfulness = supported claims ÷ total claims. Faithful ≠ correct ≠ relevant. <a class="go" href="#ev-faith">Faithfulness checker</a></li>
+        <li>Intrinsic hallucination contradicts the source; extrinsic adds unsupported information. <a class="go" href="#ev-halluc">Two kinds of hallucination</a></li>
+        <li>LLM-as-judge: pointwise, pairwise or reference-guided; watch position, verbosity and self-preference bias; calibrate against human labels. <a class="go" href="#ev-judge">LLM-as-judge</a> <a class="go" href="#ev-bias">Judge biases</a></li>
+        <li>For agents, judge task success, trajectory, efficiency and safety, not just the final text. <a class="go" href="#ev-agents">Evaluating agents</a></li>
       </ol>
     </div>
     <div>
@@ -2575,6 +2587,152 @@ const Data2 = (() => {
   return { AG_TOPICS, AG_QUIZ, AG_GLOSS, EV_TOPICS, EV_QUIZ, EV_GLOSS };
 })();
 if (typeof module !== 'undefined') module.exports = Data2;
+
+// ---------- where each glossary term is taught ----------
+// Glossary term (exactly as in data.js / data2.js) → the id of the section or
+// sub-heading that explains it. A term may point into another tab; the link
+// opens that tab. tests/links.test.js checks every term has a link and every
+// id exists on the page.
+const LINKS = (() => {
+  const RAG = {
+    'RAG': 'why',
+    'LLM': 'why-limits',
+    'Hallucination': 'why-limits',
+    'Knowledge cutoff': 'why-limits',
+    'Parametric memory': 'why-limits',
+    'Non-parametric memory': 'why-limits',
+    'Fine-tuning': 'why-finetune',
+    'Token': 'prompt-window',
+    'Context window': 'prompt-window',
+    'Indexing / ingestion': 'pipe-index',
+    'Document loader': 'pipe-index',
+    'Chunk': 'chunking',
+    'Chunk overlap': 'chunk-play',
+    'Recursive splitting': 'chunk-types',
+    'Structure-based chunking': 'chunk-types',
+    'Semantic chunking': 'chunk-types',
+    'Metadata': 'vdb-record',
+    'Embedding': 'embeddings',
+    'Embedding model': 'emb-facts',
+    'Dimension': 'emb-facts',
+    'Dense vector': 'emb-dense-sparse',
+    'Sparse vector': 'emb-dense-sparse',
+    'Cosine similarity': 'similarity',
+    'Cosine distance': 'sim-nuances',
+    'Dot product': 'sim-measures',
+    'Euclidean (L2) distance': 'sim-measures',
+    'Normalisation': 'sim-nuances',
+    'Vector database': 'vectordb',
+    'kNN': 'vdb-ann',
+    'ANN': 'vdb-ann',
+    'Recall': 'vdb-ann',
+    'HNSW': 'vdb-hnsw',
+    'IVF': 'vdb-ivf',
+    'Pre-filter / post-filter': 'vdb-filter',
+    'FAISS': 'vdb-libs',
+    'Keyword (lexical) search': 'search-bm25',
+    'BM25': 'search-bm25',
+    'TF-IDF': 'search-bm25',
+    'Vocabulary mismatch': 'search-bm25',
+    'Semantic (dense) search': 'search-dense',
+    'Hybrid search': 'search-hybrid',
+    'RRF': 'better-rrf',
+    'Top-k': 'search-topk',
+    'Bi-encoder': 'better-rerank',
+    'Cross-encoder': 'better-rerank',
+    'Re-ranking': 'better-rerank',
+    'Re-indexing': 'better-reindex',
+    'Upsert': 'reindex-modes',
+    'Content hash': 'reindex-rules',
+    'Blue-green swap': 'reindex-rules',
+    'Prompt template': 'prompt',
+    'Grounding': 'prompt-good',
+    'Lost in the middle': 'prompt-lost',
+    'Faithfulness': 'eval-generation',
+    'Golden dataset': 'eval-golden',
+    'Hit rate@k': 'eval-retrieval',
+    'Recall@k': 'eval-retrieval',
+    'Precision@k': 'eval-retrieval',
+    'MRR': 'eval-retrieval',
+    'Answer relevance': 'eval-generation',
+    'Context recall': 'eval-generation',
+    'Context precision / relevance': 'eval-triad',
+    'RAG triad': 'eval-triad',
+    'LLM-as-judge': 'eval-graders',
+    'Regression testing': 'eval-golden',
+  };
+  const AG = {
+    'Agent': 'ag-what',
+    'Workflow (chain)': 'ag-ladder',
+    'Tool calling (function calling)': 'ag-tools',
+    'Tool definition': 'ag-tooldef',
+    'JSON Schema': 'ag-tooldef',
+    'Tool choice': 'ag-tool-points',
+    'Parallel tool calls': 'ag-tool-points',
+    'ReAct': 'ag-loop',
+    'Plan-and-execute': 'ag-memory',
+    'Reflection': 'ag-memory',
+    'Short-term memory': 'ag-memory',
+    'Long-term memory': 'ag-memory',
+    'Step limit': 'ag-loop',
+    'Human-in-the-loop': 'ag-guard',
+    'LangChain': 'ag-langchain',
+    'LCEL': 'ag-langchain',
+    'LangGraph': 'ag-frameworks',
+    'State (LangGraph)': 'ag-frameworks',
+    'Node / edge': 'ag-frameworks',
+    'Conditional edge': 'ag-frameworks',
+    'Checkpointer': 'ag-langgraph',
+    'Interrupt': 'ag-langgraph',
+    'Supervisor pattern': 'ag-multi',
+    'Hand-off': 'ag-patterns',
+    'MCP (Model Context Protocol)': 'ag-mcp',
+    'MCP host / client / server': 'ag-mcp-roles',
+    'MCP tools / resources / prompts': 'ag-mcp-prims',
+    'JSON-RPC 2.0': 'ag-mcp-nuances',
+    'Transport (stdio / Streamable HTTP)': 'ag-mcp-nuances',
+    'Prompt injection': 'ag-guard',
+    'Least privilege': 'ag-guard',
+    'Agentic RAG': 'ag-tool-points',
+  };
+  const EV = {
+    'Reference (ground truth)': 'ev-slices',
+    'Reference-based metric': 'ev-slices',
+    'Reference-free metric': 'ev-slices',
+    'Offline evaluation': 'ev-slices',
+    'Online evaluation': 'ev-online',
+    'Golden (fixed) test set': 'ev-testsets',
+    'Slice': 'ev-rules',
+    'Must-pass case': 'ev-testsets',
+    'Regression': 'ev-testsets',
+    'Held-out set': 'ev-rules',
+    'Data drift': 'ev-online',
+    'Exact match': 'ev-metrics',
+    'BLEU / ROUGE': 'ev-metrics',
+    'Embedding similarity': 'ev-metrics',
+    'LLM-as-judge': 'ev-judge',
+    'Rubric': 'ev-rubric',
+    'Position bias': 'ev-bias',
+    'Verbosity bias': 'ev-bias',
+    'Self-preference bias': 'ev-bias',
+    'Agreement (calibration)': 'ev-bias',
+    'RAGAS': 'ev-ragas',
+    'Faithfulness': 'ev-faith',
+    'Answer relevancy': 'ev-ragas',
+    'Context precision': 'ev-ragas',
+    'Context recall': 'ev-ragas',
+    'Answer correctness': 'ev-ragas',
+    'Claim decomposition': 'ev-faith',
+    'Intrinsic hallucination': 'ev-halluc',
+    'Extrinsic hallucination': 'ev-halluc',
+    'NLI model': 'ev-halluc',
+    'Trajectory evaluation': 'ev-agents',
+    'A/B test': 'ev-online',
+    'Error analysis': 'ev-errors',
+  };
+  return { RAG, AG, EV };
+})();
+if (typeof module !== 'undefined') module.exports = LINKS;
 
 // ---------- helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -3380,12 +3538,30 @@ function initQuiz({ id, pre, bank: Q, topics, key, saved }) {
 }
 
 // ---------- glossary (one per tab) ----------
-function initGlossary(inputId, listId, terms) {
+// Name of the place a link leads to, e.g. "Tool calling › Key points": the
+// chapter's sidebar name, then the sub-heading, with the tab first when it's another tab.
+function placeName(id, fromEl) {
+  const el = document.getElementById(id);
+  if (!el) return '';
+  const section = el.closest('section');
+  const navLink = section && document.querySelector(`.toc a[href="#${section.id}"]`);
+  const chapter = navLink ? navLink.textContent.trim() : '';
+  const heading = el.matches('section') ? '' : el.textContent.replace(/^\d+\.\s*/, '').trim();
+  const pane = el.closest('.pane');
+  const tab = pane && pane !== fromEl.closest('.pane') && document.querySelector(`#tabbar [data-tab="${pane.dataset.tab}"]`);
+  return [tab && tab.textContent, chapter, heading].filter(Boolean).join(' › ');
+}
+
+function initGlossary(inputId, listId, terms, links) {
   const input = document.getElementById(inputId), box = document.getElementById(listId);
   const draw = () => {
     const f = input.value.trim().toLowerCase();
     const items = terms.filter(([t, d]) => !f || t.toLowerCase().includes(f) || d.toLowerCase().includes(f));
-    box.innerHTML = items.length ? items.map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('') : '<p class="muted">No matching term.</p>';
+    box.innerHTML = items.length ? items.map(([t, d]) => {
+      const id = links && links[t];
+      if (!id) return `<div><b>${esc(t)}</b>${esc(d)}</div>`;
+      return `<div><b><a class="term" href="#${id}">${esc(t)}</a></b>${esc(d)}<span class="dest">Explained in: ${esc(placeName(id, box))}</span></div>`;
+    }).join('') : '<p class="muted">No matching term.</p>';
   };
   input.addEventListener('input', draw);
   draw();
@@ -3407,6 +3583,7 @@ function initNav() {
 }
 
 // ---------- top tabs: RAG / Agents / Evaluating LLMs ----------
+let TabNav = null; // set by initTabs: { show(tab), current() }
 function initTabs() {
   const panes = $$('.pane'), tabs = $$('#tabbar [data-tab]');
   const where = {}; // scroll position remembered per tab
@@ -3433,11 +3610,13 @@ function initTabs() {
     if (!pane) return null;
     const switched = pane.dataset.tab !== cur;
     if (switched) { if (cur) where[cur] = scrollY; show(pane.dataset.tab); }
-    // Glide within a tab; jump when the tab changed or the page is just opening.
-    target.scrollIntoView({ behavior: switched || firstLoad === true ? 'instant' : 'smooth' });
+    // Glide within a tab; jump when the tab changed, the page is just opening,
+    // or the reader's system asks for reduced motion.
+    target.scrollIntoView({ behavior: switched || firstLoad === true || reduce ? 'instant' : 'smooth' });
     return target;
   };
   addEventListener('hashchange', () => fromHash(false));
+  TabNav = { show: (t) => { if (t !== cur) { where[cur] = scrollY; show(t); } }, current: () => cur };
   show('rag');
   const target = fromHash(true);
   if (target) {
@@ -3449,6 +3628,56 @@ function initTabs() {
     document.fonts?.ready.then(again);
     setTimeout(again, 500);
   }
+}
+
+// ---------- revision sheet and glossary: jump to a topic, then come back ----------
+// Clicking a topic link (a.go) or a glossary term (a.term) scrolls to where it is
+// taught and briefly highlights it. A "Back to revision" button then returns
+// to the exact spot you left, so you can carry on revising.
+function initGoLinks() {
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'backbtn';
+  back.hidden = true;
+  back.textContent = '↩ Back to revision';
+  document.body.append(back);
+  let from = null; // { tab, y } where the reader clicked
+
+  const flash = (el) => {
+    const h = el.matches('section') ? el.querySelector('h1, h2') : el;
+    h.classList.remove('flash');
+    void h.offsetWidth; // restart the animation if it is already running
+    h.classList.add('flash');
+  };
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a.go, a.term');
+    if (!a) return;
+    const id = a.getAttribute('href').slice(1);
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    from = { tab: TabNav.current(), y: scrollY };
+    // Changing the hash adds a history entry (so the browser's Back works too)
+    // and the tab code scrolls there, switching tabs if needed.
+    if (location.hash === '#' + id) el.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' });
+    else location.hash = id;
+    flash(el);
+    back.hidden = false;
+  });
+
+  back.addEventListener('click', () => {
+    if (!from) return;
+    TabNav.show(from.tab);
+    const rev = document.querySelector(`.pane[data-tab="${from.tab}"] section[id$="rev"], .pane[data-tab="${from.tab}"] section#revision`);
+    if (rev) history.pushState(null, '', '#' + rev.id);
+    scrollTo({ top: from.y, behavior: 'instant' });
+    back.hidden = true;
+    from = null;
+  });
+  // Moving on elsewhere (tabs, sidebar) or pressing Esc puts the button away.
+  document.addEventListener('click', (e) => { if (e.target.closest('#tabbar a, .toc a')) back.hidden = true; });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') back.hidden = true; });
 }
 
 // ================= Tab 2: Agents & tool calling =================
@@ -4104,10 +4333,11 @@ function start(data) {
     () => initQuiz({ id: 'rag', pre: 'q', bank: Data.QUIZ, topics: Data.TOPICS, key: 'rag-quiz-v3', saved: d.quiz }),
     () => initQuiz({ id: 'ag', pre: 'aq', bank: Data2.AG_QUIZ, topics: Data2.AG_TOPICS, key: 'agents-quiz-v1', saved: d.quizAg }),
     () => initQuiz({ id: 'ev', pre: 'eq', bank: Data2.EV_QUIZ, topics: Data2.EV_TOPICS, key: 'llmeval-quiz-v1', saved: d.quizEv }),
-    () => initGlossary('glQ', 'gl', Data.GLOSS),
-    () => initGlossary('agGlQ', 'agGl', Data2.AG_GLOSS),
-    () => initGlossary('evGlQ', 'evGl', Data2.EV_GLOSS),
-    initNav, initTabs, initTheme,
+    initNav, initTabs, initTheme, initGoLinks,
+    // Glossaries come after the tabs, so the tab bar can name another tab's sections.
+    () => initGlossary('glQ', 'gl', Data.GLOSS, LINKS.RAG),
+    () => initGlossary('agGlQ', 'agGl', Data2.AG_GLOSS, LINKS.AG),
+    () => initGlossary('evGlQ', 'evGl', Data2.EV_GLOSS, LINKS.EV),
   ];
   const errs = [];
   for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }

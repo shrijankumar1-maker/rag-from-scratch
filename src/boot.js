@@ -29,10 +29,11 @@ function start(data) {
     () => initQuiz({ id: 'rag', pre: 'q', bank: Data.QUIZ, topics: Data.TOPICS, key: 'rag-quiz-v3', saved: d.quiz }),
     () => initQuiz({ id: 'ag', pre: 'aq', bank: Data2.AG_QUIZ, topics: Data2.AG_TOPICS, key: 'agents-quiz-v1', saved: d.quizAg }),
     () => initQuiz({ id: 'ev', pre: 'eq', bank: Data2.EV_QUIZ, topics: Data2.EV_TOPICS, key: 'llmeval-quiz-v1', saved: d.quizEv }),
-    () => initGlossary('glQ', 'gl', Data.GLOSS),
-    () => initGlossary('agGlQ', 'agGl', Data2.AG_GLOSS),
-    () => initGlossary('evGlQ', 'evGl', Data2.EV_GLOSS),
-    initNav, initTabs, initTheme,
+    initNav, initTabs, initTheme, initGoLinks,
+    // Glossaries come after the tabs, so the tab bar can name another tab's sections.
+    () => initGlossary('glQ', 'gl', Data.GLOSS, LINKS.RAG),
+    () => initGlossary('agGlQ', 'agGl', Data2.AG_GLOSS, LINKS.AG),
+    () => initGlossary('evGlQ', 'evGl', Data2.EV_GLOSS, LINKS.EV),
   ];
   const errs = [];
   for (const f of parts) { try { f(); } catch (e) { errs.push((f.name || 'part') + ': ' + e.message); console.error(e); } }

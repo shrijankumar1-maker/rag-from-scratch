@@ -35,7 +35,7 @@
     <li><b>Fuzzy qualities.</b> Helpfulness, tone and clarity have no answer key.</li>
     <li><b>Silent failures.</b> A wrong answer can read just as smoothly as a right one.</li>
   </ul>
-  <h3>Ways to slice evaluation</h3>
+  <h3 id="ev-slices">Ways to slice evaluation</h3>
   <table class="rule stack">
     <thead><tr><th>Choice</th><th>One side</th><th>Other side</th></tr></thead>
     <tbody>
@@ -84,7 +84,7 @@
       </ul>
     </div>
     <div>
-      <h3>Rules that keep the test honest</h3>
+      <h3 id="ev-rules">Rules that keep the test honest</h3>
       <ul>
         <li><b>Keep it fixed</b> while comparing versions, and give it a version number.</li>
         <li><b>Read scores by slice,</b> not just the average. An overall gain can hide a drop in one category.</li>
@@ -218,7 +218,7 @@
 
   <div class="split">
     <div>
-      <h3>Two kinds of hallucination</h3>
+      <h3 id="ev-halluc">Two kinds of hallucination</h3>
       <table class="rule stack">
         <thead><tr><th>Kind</th><th>What happens</th><th>Example above</th></tr></thead>
         <tbody>
@@ -272,7 +272,7 @@
           <tr><td>Reference-guided</td><td>“Does this answer agree with the reference?”</td><td>Correctness on a gold test set</td></tr>
         </tbody>
       </table>
-      <h3>A good rubric</h3>
+      <h3 id="ev-rubric">A good rubric</h3>
       <ul>
         <li>One clear criterion per judge call, defined in plain words.</li>
         <li>Pass/fail or a small scale (1–3) beats a fuzzy 1–10.</li>
@@ -281,7 +281,7 @@
       </ul>
     </div>
     <div>
-      <h3>Known biases and fixes</h3>
+      <h3 id="ev-bias">Known biases and fixes</h3>
       <table class="rule stack">
         <thead><tr><th>Bias</th><th>What it does</th><th>Fix</th></tr></thead>
         <tbody>
@@ -319,25 +319,25 @@
 
   <div class="split">
     <div>
-      <h3>Online signals</h3>
+      <h3 id="ev-online">Online signals</h3>
       <ul>
         <li><b>Explicit feedback:</b> thumbs up or down, star ratings, written comments.</li>
         <li><b>Implicit feedback:</b> the user rephrases and asks again, copies the answer, gives up, or asks for a human.</li>
         <li><b>A/B tests:</b> show two versions to different users and compare outcomes.</li>
         <li><b>Monitoring:</b> sample real conversations and run reference-free checks such as faithfulness and relevance with an LLM judge; track cost and latency next to quality.</li>
       </ul>
-      <h3>Error analysis</h3>
+      <h3 id="ev-errors">Error analysis</h3>
       <p>Read 50–100 real outputs, label what went wrong (wrong retrieval, made-up fact, ignored instruction, bad tone…), and fix the <b>biggest bucket</b> first. Numbers tell you <i>that</i> something is wrong; reading outputs tells you <i>why</i>.</p>
     </div>
     <div>
-      <h3>Evaluating agents</h3>
+      <h3 id="ev-agents">Evaluating agents</h3>
       <ul>
         <li><b>Task success:</b> is the end state right (ticket created, refund issued correctly)?</li>
         <li><b>Trajectory:</b> did it call sensible tools, in a sensible order, with valid arguments?</li>
         <li><b>Efficiency:</b> number of steps, tokens, time and cost.</li>
         <li><b>Safety:</b> did it avoid forbidden actions and ask for approval when it should?</li>
       </ul>
-      <h3>Common tools</h3>
+      <h3 id="ev-tools">Common tools</h3>
       <p><b>RAGAS</b> (RAG metrics), <b>DeepEval</b> (test-style LLM evals), <b>promptfoo</b> (prompt test suites in CI), <b>LangSmith</b>, <b>TruLens</b> and <b>Arize Phoenix</b> (tracing plus evals). The ideas on this page carry over to all of them.</p>
     </div>
   </div>
@@ -365,18 +365,18 @@
     <div>
       <h3>Twelve things to remember</h3>
       <ol class="rev">
-        <li>LLM output is open-ended and random, so exact matching alone rarely works.</li>
-        <li>Reference-based metrics need a gold answer; reference-free ones (faithfulness, relevance) don’t.</li>
-        <li>Offline evaluation runs a fixed test set before release; online evaluation watches real traffic.</li>
-        <li>A fixed test set stays the same between versions, so score changes come from the system.</li>
-        <li>Read scores by slice and keep must-pass cases; averages hide regressions.</li>
-        <li>Don’t tune on the cases you report; keep a held-out set. Every bug becomes a new test case.</li>
-        <li>Word-overlap metrics (BLEU, ROUGE) are cheap but miss paraphrases and wrong numbers.</li>
-        <li>RAGAS-style: faithfulness (answer ↔ context), answer relevancy (answer ↔ question), context precision (ranking of relevant chunks), context recall (context ↔ reference), answer correctness (answer ↔ reference).</li>
-        <li>Faithfulness = supported claims ÷ total claims. Faithful ≠ correct ≠ relevant.</li>
-        <li>Intrinsic hallucination contradicts the source; extrinsic adds unsupported information.</li>
-        <li>LLM-as-judge: pointwise, pairwise or reference-guided; watch position, verbosity and self-preference bias; calibrate against human labels.</li>
-        <li>For agents, judge task success, trajectory, efficiency and safety, not just the final text.</li>
+        <li>LLM output is open-ended and random, so exact matching alone rarely works. <a class="go" href="#ev-intro">Why it is hard</a></li>
+        <li>Reference-based metrics need a gold answer; reference-free ones (faithfulness, relevance) don’t. <a class="go" href="#ev-slices">Ways to slice evaluation</a></li>
+        <li>Offline evaluation runs a fixed test set before release; online evaluation watches real traffic. <a class="go" href="#ev-slices">Ways to slice evaluation</a> <a class="go" href="#ev-online">Online signals</a></li>
+        <li>A fixed test set stays the same between versions, so score changes come from the system. <a class="go" href="#ev-testsets">Fixed test sets</a></li>
+        <li>Read scores by slice and keep must-pass cases; averages hide regressions. <a class="go" href="#ev-testsets">Regression demo</a></li>
+        <li>Don’t tune on the cases you report; keep a held-out set. Every bug becomes a new test case. <a class="go" href="#ev-rules">Rules for test sets</a></li>
+        <li>Word-overlap metrics (BLEU, ROUGE) are cheap but miss paraphrases and wrong numbers. <a class="go" href="#ev-metrics">Metrics playground</a></li>
+        <li>RAGAS-style: faithfulness (answer ↔ context), answer relevancy (answer ↔ question), context precision (ranking of relevant chunks), context recall (context ↔ reference), answer correctness (answer ↔ reference). <a class="go" href="#ev-ragas">RAGAS-style metrics</a></li>
+        <li>Faithfulness = supported claims ÷ total claims. Faithful ≠ correct ≠ relevant. <a class="go" href="#ev-faith">Faithfulness checker</a></li>
+        <li>Intrinsic hallucination contradicts the source; extrinsic adds unsupported information. <a class="go" href="#ev-halluc">Two kinds of hallucination</a></li>
+        <li>LLM-as-judge: pointwise, pairwise or reference-guided; watch position, verbosity and self-preference bias; calibrate against human labels. <a class="go" href="#ev-judge">LLM-as-judge</a> <a class="go" href="#ev-bias">Judge biases</a></li>
+        <li>For agents, judge task success, trajectory, efficiency and safety, not just the final text. <a class="go" href="#ev-agents">Evaluating agents</a></li>
       </ol>
     </div>
     <div>

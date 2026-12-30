@@ -6,7 +6,7 @@
   <p class="lede">Three upgrades used in almost every production RAG system. Hybrid search finds more of the right chunks, re-ranking puts the best ones first, and re-indexing keeps the whole index truthful.</p>
 
   <!-- Hybrid / RRF -->
-  <h3>1. Hybrid search, step by step (Reciprocal Rank Fusion)</h3>
+  <h3 id="better-rrf">1. Hybrid search, step by step (Reciprocal Rank Fusion)</h3>
   <p>Keyword and semantic search each return a ranked list. RRF merges them using <b>positions in the list</b>, not raw scores. Every list gives each chunk <b>1 ÷ (60 + its rank)</b> points, and the points are added up. Being near the top of <i>both</i> lists beats being first in only one.</p>
   <div class="analogy"><b>Real-life analogy</b><p>A <b>talent show with two judges</b>. One marks out of 10, the other out of 100, so adding their marks makes no sense. Instead, use their <i>placings</i>. A singer both judges placed 2nd is a safer winner than one that a single judge loved and the other did not even shortlist.</p></div>
   <div class="panel">
@@ -22,7 +22,7 @@
   </div>
 
   <!-- Re-ranking -->
-  <h3 style="margin-top:2em">2. Re-ranking: a fast first pass, then a careful second look</h3>
+  <h3 id="better-rerank" style="margin-top:2em">2. Re-ranking: a fast first pass, then a careful second look</h3>
   <div class="split">
     <div>
       <p>The search we have seen so far uses a <b>bi-encoder</b>: the question and each chunk are embedded <i>separately</i> and compared afterwards. The chunk vectors are computed once at indexing time, so searching millions of them is fast. But each chunk was embedded without ever seeing the question, so fine details get lost.</p>
@@ -45,7 +45,7 @@
   </div>
 
   <!-- Re-indexing -->
-  <h3 style="margin-top:2em">3. Re-indexing: keeping the index in sync with the documents</h3>
+  <h3 id="better-reindex" style="margin-top:2em">3. Re-indexing: keeping the index in sync with the documents</h3>
   <p>The vector index is a <b>copy</b> of your documents at the moment you indexed them. When a document changes and the index does not, the bot keeps answering from the old version, confidently and with a citation.</p>
   <div class="analogy"><b>Real-life analogy</b><p>A <b>maps app</b>. When a shop moves, the map must be updated, or it keeps sending people, confidently, to the old address. You update the one shop that moved (incremental), not the whole world map. But if the app switches to a completely new map style and coordinate system (a new embedding model), every location has to be redrawn (full re-index).</p></div>
   <div class="panel">
@@ -55,7 +55,7 @@
   </div>
   <div class="split" style="margin-top:16px">
     <div>
-      <h3>Incremental vs full re-indexing</h3>
+      <h3 id="reindex-modes">Incremental vs full re-indexing</h3>
       <table class="rule stack">
         <thead><tr><th>Type</th><th>When</th><th>What runs</th></tr></thead>
         <tbody>
@@ -65,7 +65,7 @@
       </table>
     </div>
     <div>
-      <h3>Practical rules</h3>
+      <h3 id="reindex-rules">Practical rules</h3>
       <ul>
         <li><b>Detect changes</b> with a fingerprint (content hash) or last-modified date; skip unchanged files.</li>
         <li><b>Store a document id on every chunk</b>, so all chunks of one file can be found and deleted together.</li>
